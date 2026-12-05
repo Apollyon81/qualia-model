@@ -1,0 +1,508 @@
+{
+  "qstats": {
+    "name": "M2b_rot_phi_twn_g128",
+    "quant_elapsed_s": 42.86879279999994,
+    "layers_vram_mb": 372.76708984375,
+    "effective_bpw_layers": 2.132059653807398,
+    "quantized_weights_count": 1465909248,
+    "mean_layer_rel_rmse": 0.4248660016601597,
+    "final_layer_rel_rmse": 0.30309948981103485,
+    "layer_stats": [
+      {
+        "layer": 0,
+        "type": "conv",
+        "layer_rel_rmse": 0.542451127489457,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.43228276238230773,
+          "conv.out_proj": 0.4330012533768214,
+          "feed_forward.w1": 0.4324626802396356,
+          "feed_forward.w3": 0.43250066282213306,
+          "feed_forward.w2": 0.43213358013985526
+        }
+      },
+      {
+        "layer": 1,
+        "type": "conv",
+        "layer_rel_rmse": 0.47817790499621887,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.43239956157443393,
+          "conv.out_proj": 0.43097408144497323,
+          "feed_forward.w1": 0.43238479364455346,
+          "feed_forward.w3": 0.43247370872914087,
+          "feed_forward.w2": 0.43177605463255553
+        }
+      },
+      {
+        "layer": 2,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.538988907750287,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.43213753554625634,
+          "self_attn.k_proj": 0.43162579071534907,
+          "self_attn.v_proj": 0.4324445061693784,
+          "self_attn.o_proj": 0.43279528510494897,
+          "feed_forward.w1": 0.4321908761259148,
+          "feed_forward.w3": 0.43227422865657045,
+          "feed_forward.w2": 0.43195227815611786
+        }
+      },
+      {
+        "layer": 3,
+        "type": "conv",
+        "layer_rel_rmse": 0.4673751365183371,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4321536308403692,
+          "conv.out_proj": 0.43195564184521296,
+          "feed_forward.w1": 0.43224898990431193,
+          "feed_forward.w3": 0.43209809860034437,
+          "feed_forward.w2": 0.43147169810567804
+        }
+      },
+      {
+        "layer": 4,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.48432304621392247,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.43224278856443366,
+          "self_attn.k_proj": 0.43157978240843636,
+          "self_attn.v_proj": 0.4321449720664505,
+          "self_attn.o_proj": 0.4321085491054282,
+          "feed_forward.w1": 0.432402389946886,
+          "feed_forward.w3": 0.4323543571986155,
+          "feed_forward.w2": 0.43207846564715785
+        }
+      },
+      {
+        "layer": 5,
+        "type": "conv",
+        "layer_rel_rmse": 0.39938624998886424,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4315857492741398,
+          "conv.out_proj": 0.4304325191926501,
+          "feed_forward.w1": 0.43209300069918316,
+          "feed_forward.w3": 0.43182783890746124,
+          "feed_forward.w2": 0.4316884444274803
+        }
+      },
+      {
+        "layer": 6,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.5373342638834353,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4317482460058203,
+          "self_attn.k_proj": 0.4290618293089904,
+          "self_attn.v_proj": 0.431713399552077,
+          "self_attn.o_proj": 0.4321643138064706,
+          "feed_forward.w1": 0.43211171487914896,
+          "feed_forward.w3": 0.4322189854575875,
+          "feed_forward.w2": 0.4321350843269079
+        }
+      },
+      {
+        "layer": 7,
+        "type": "conv",
+        "layer_rel_rmse": 0.3728036734001235,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4318856015182342,
+          "conv.out_proj": 0.4311663873420719,
+          "feed_forward.w1": 0.432260984677737,
+          "feed_forward.w3": 0.43217250656357287,
+          "feed_forward.w2": 0.4316053749437291
+        }
+      },
+      {
+        "layer": 8,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.4460793853229805,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4322640358767391,
+          "self_attn.k_proj": 0.43235908670743617,
+          "self_attn.v_proj": 0.4323402968837363,
+          "self_attn.o_proj": 0.4324122633770421,
+          "feed_forward.w1": 0.4322950672840745,
+          "feed_forward.w3": 0.43211960879848654,
+          "feed_forward.w2": 0.432058312253609
+        }
+      },
+      {
+        "layer": 9,
+        "type": "conv",
+        "layer_rel_rmse": 0.37454824350045324,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4316231990439191,
+          "conv.out_proj": 0.4313741804490558,
+          "feed_forward.w1": 0.4321058345604112,
+          "feed_forward.w3": 0.4318952648621941,
+          "feed_forward.w2": 0.43193692969270403
+        }
+      },
+      {
+        "layer": 10,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.5551750674330227,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4319067013587511,
+          "self_attn.k_proj": 0.43138913775567556,
+          "self_attn.v_proj": 0.4317099195283911,
+          "self_attn.o_proj": 0.43245093183185807,
+          "feed_forward.w1": 0.43211925900549814,
+          "feed_forward.w3": 0.4321060632325817,
+          "feed_forward.w2": 0.4321251111416759
+        }
+      },
+      {
+        "layer": 11,
+        "type": "conv",
+        "layer_rel_rmse": 0.37835700371133985,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4317736992742247,
+          "conv.out_proj": 0.4307508822985,
+          "feed_forward.w1": 0.43198444317442436,
+          "feed_forward.w3": 0.4317071155217285,
+          "feed_forward.w2": 0.43057558944409396
+        }
+      },
+      {
+        "layer": 12,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.4443025797894909,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4321433348695633,
+          "self_attn.k_proj": 0.4320795025975249,
+          "self_attn.v_proj": 0.43191288176094816,
+          "self_attn.o_proj": 0.4324781022964577,
+          "feed_forward.w1": 0.4320203045834096,
+          "feed_forward.w3": 0.4320762454743168,
+          "feed_forward.w2": 0.431947397966806
+        }
+      },
+      {
+        "layer": 13,
+        "type": "conv",
+        "layer_rel_rmse": 0.41976476284201947,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4315422755394382,
+          "conv.out_proj": 0.4309785981650521,
+          "feed_forward.w1": 0.4317881381469379,
+          "feed_forward.w3": 0.4315383075382459,
+          "feed_forward.w2": 0.43113982066332784
+        }
+      },
+      {
+        "layer": 14,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.6191648307642724,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4319404686372586,
+          "self_attn.k_proj": 0.4310535413625677,
+          "self_attn.v_proj": 0.42949027587094263,
+          "self_attn.o_proj": 0.43218817522397,
+          "feed_forward.w1": 0.4317704029066069,
+          "feed_forward.w3": 0.43151767948507436,
+          "feed_forward.w2": 0.4305457465104086
+        }
+      },
+      {
+        "layer": 15,
+        "type": "conv",
+        "layer_rel_rmse": 0.3639334616510884,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.43207180181943705,
+          "conv.out_proj": 0.4312971594315526,
+          "feed_forward.w1": 0.4323254948939457,
+          "feed_forward.w3": 0.4322007358235532,
+          "feed_forward.w2": 0.43197773176870363
+        }
+      },
+      {
+        "layer": 16,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.3344714451288651,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4319804011659254,
+          "self_attn.k_proj": 0.431240003282603,
+          "self_attn.v_proj": 0.4309078150663899,
+          "self_attn.o_proj": 0.4320973754190574,
+          "feed_forward.w1": 0.4322263471187515,
+          "feed_forward.w3": 0.4323673495841482,
+          "feed_forward.w2": 0.43224123917177987
+        }
+      },
+      {
+        "layer": 17,
+        "type": "conv",
+        "layer_rel_rmse": 0.34841387185163364,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4324004676597535,
+          "conv.out_proj": 0.43199107736753983,
+          "feed_forward.w1": 0.43223785600457904,
+          "feed_forward.w3": 0.43240195263517645,
+          "feed_forward.w2": 0.43236913074475014
+        }
+      },
+      {
+        "layer": 18,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.28929193942420867,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4325092608212292,
+          "self_attn.k_proj": 0.4321596342462065,
+          "self_attn.v_proj": 0.43124472988407847,
+          "self_attn.o_proj": 0.43241829531787745,
+          "feed_forward.w1": 0.4323853188698734,
+          "feed_forward.w3": 0.43240190718098215,
+          "feed_forward.w2": 0.4323042254500347
+        }
+      },
+      {
+        "layer": 19,
+        "type": "conv",
+        "layer_rel_rmse": 0.3342830018790837,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.43159240843476004,
+          "conv.out_proj": 0.4311741332844207,
+          "feed_forward.w1": 0.4322131028174534,
+          "feed_forward.w3": 0.4321236131184263,
+          "feed_forward.w2": 0.43198111569359693
+        }
+      },
+      {
+        "layer": 20,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.3396686102766731,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.43227402064511217,
+          "self_attn.k_proj": 0.43161218533219925,
+          "self_attn.v_proj": 0.42825219558613675,
+          "self_attn.o_proj": 0.432139902096052,
+          "feed_forward.w1": 0.4323897721671572,
+          "feed_forward.w3": 0.43226051699163365,
+          "feed_forward.w2": 0.43225903999025633
+        }
+      },
+      {
+        "layer": 21,
+        "type": "conv",
+        "layer_rel_rmse": 0.33507872849081055,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4318596283976121,
+          "conv.out_proj": 0.4315299902714296,
+          "feed_forward.w1": 0.4323520557236986,
+          "feed_forward.w3": 0.4324053373619262,
+          "feed_forward.w2": 0.43245938659036226
+        }
+      },
+      {
+        "layer": 22,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.49031130772621034,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4320228740728043,
+          "self_attn.k_proj": 0.4308728705223927,
+          "self_attn.v_proj": 0.43035183119988096,
+          "self_attn.o_proj": 0.431833802232013,
+          "feed_forward.w1": 0.43226928939022635,
+          "feed_forward.w3": 0.4325042500137378,
+          "feed_forward.w2": 0.43234387365532506
+        }
+      },
+      {
+        "layer": 23,
+        "type": "conv",
+        "layer_rel_rmse": 0.30309948981103485,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.43240723960173133,
+          "conv.out_proj": 0.43181206692844304,
+          "feed_forward.w1": 0.4323828423136359,
+          "feed_forward.w3": 0.4324072592689358,
+          "feed_forward.w2": 0.43217917600533096
+        }
+      }
+    ]
+  },
+  "ppl": {
+    "nll": 8.544053829417509,
+    "ppl": 5136.123183546261,
+    "kl_vs_bf16": 4.914649523794651,
+    "top1_agree_pct": 8.94775390625
+  },
+  "prefill_s": 5.409825700000056,
+  "prefill_j": 243.4002304302961,
+  "capabilities": {
+    "cap_total_pct": 0.0,
+    "cap_math_pct": 0.0,
+    "cap_code_pct": 0.0,
+    "cap_logic_fmt_pct": 0.0,
+    "n_passed": 0,
+    "n_total": 16,
+    "total_gen_tokens": 721,
+    "gen_elapsed_s": 115.31492310000021,
+    "gen_tok_per_s": 6.252443141073375,
+    "gen_energy_j": 3977.775837981508,
+    "gen_mj_per_tok": 5517.026127574907,
+    "gen_mean_power_w": 34.49489217047833,
+    "peak_vram_mb": 977.55859375,
+    "details": [
+      {
+        "task_id": "math_1_arith",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "angle, then. A 3. This is usually most. This is usually most. \nThe most. \nUs. \n \n \n \n, 3. \n \n. The 2. \n \n 2."
+      },
+      {
+        "task_id": "math_2_linear",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "This is a problem. This is a problem. There is a problem. There is a problem. There is a problem. The problem. There is a problem. There is a problem. There is a problem. There is a problem."
+      },
+      {
+        "task_id": "math_3_system",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "This is a general, which is a general, which is a general, which is a general, which is a general, which is in, which is a, which is in, which is a, which is a, which is a"
+      },
+      {
+        "task_id": "math_4_percent",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "The problem is the answer. The problem is. The answer is the same. The problem is the same. The problem is. The problem is. The problem is the same. The problem is. The problem is. The problem"
+      },
+      {
+        "task_id": "math_5_combo",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "The problem is a problem. The problem is a problem. The problem is a problem. The problem is a problem. The problem is a problem. The problem is a problem. The problem is a problem. The problem is a problem."
+      },
+      {
+        "task_id": "code_1_palindrome",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 1,
+        "output": ""
+      },
+      {
+        "task_id": "code_2_fib",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 48,
+        "output": ". The problem. I. The problem, is a small, which is a small, in the problem, which is a small, in the problem, in the problem, in the problem, in the problem, in the problem, in"
+      },
+      {
+        "task_id": "code_3_primes",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "This is a Python. The Python code is a typical. The Python code is a typical \"int\" or \"with a \"in. The \"in. The \"in. The \"in. The \"in. The \"in."
+      },
+      {
+        "task_id": "code_4_twosum",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "This is a problem. The problem is a classic problem, which is a common, which is a common, which is a common, which is a common, which is a common, which is a common, which is a common, which"
+      },
+      {
+        "task_id": "code_5_rle",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "#1, 2, 2, 3, 3, 3, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1,"
+      },
+      {
+        "task_id": "logic_1_order",
+        "category": "logic",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "The question is to the question. The question is to be found. The question is to be a question. The question is to be a point. The question is a point. The question is a point. The question is a point."
+      },
+      {
+        "task_id": "logic_2_syllogism",
+        "category": "logic",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "right. This is a typical problem. To start with the first. The problem is to start with the \"sing. To start with the \"is. The \" is to start with the \" is the \" is the \" with the \""
+      },
+      {
+        "task_id": "logic_3_race",
+        "category": "logic",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "I have. This is a very. This is a common\nThe \"In a \"in the \" is a \"in the \" in the \"in\n\" is \"in the \"in \"in \"in \"in \"in \""
+      },
+      {
+        "task_id": "fmt_1_json",
+        "category": "format",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "Aller's. The most, which is the most, is the most, and \"s, which, and \"s, are, which are, or, which is, or, is, which is, and, is, which"
+      },
+      {
+        "task_id": "sci_2_orthog",
+        "category": "science",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "<R. <\n\nWe continue to the question. The problem is a question. The question is a question. The question is a question. The question is a question. The question is a question. The question is a question. The"
+      },
+      {
+        "task_id": "sci_3_newton",
+        "category": "science",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "This is a question about the problem. The question is a very large question. The question is a very large. The question is to find the question. The question is to be a question. The question is to get the most precise."
+      }
+    ]
+  }
+}

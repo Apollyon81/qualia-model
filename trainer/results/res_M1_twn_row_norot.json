@@ -1,0 +1,508 @@
+{
+  "qstats": {
+    "name": "M1_twn_row_norot",
+    "quant_elapsed_s": 42.838641900000084,
+    "layers_vram_mb": 352.03076171875,
+    "effective_bpw_layers": 2.0134572080229383,
+    "quantized_weights_count": 1465909248,
+    "mean_layer_rel_rmse": 0.649579704973022,
+    "final_layer_rel_rmse": 0.4251250459460451,
+    "layer_stats": [
+      {
+        "layer": 0,
+        "type": "conv",
+        "layer_rel_rmse": 0.6791803245024749,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.44155353067143144,
+          "conv.out_proj": 0.4465898008761228,
+          "feed_forward.w1": 0.4399142469206764,
+          "feed_forward.w3": 0.43965795205113956,
+          "feed_forward.w2": 0.446358548847278
+        }
+      },
+      {
+        "layer": 1,
+        "type": "conv",
+        "layer_rel_rmse": 0.7331167835682272,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.44432238177617456,
+          "conv.out_proj": 0.46356495117361873,
+          "feed_forward.w1": 0.43870401544185234,
+          "feed_forward.w3": 0.4420909375641389,
+          "feed_forward.w2": 0.45857709632911564
+        }
+      },
+      {
+        "layer": 2,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.75867654651854,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.45225640137494405,
+          "self_attn.k_proj": 0.4608347580085431,
+          "self_attn.v_proj": 0.44913280828879937,
+          "self_attn.o_proj": 0.45940848936638434,
+          "feed_forward.w1": 0.4443653600802672,
+          "feed_forward.w3": 0.4459695612034507,
+          "feed_forward.w2": 0.4516707344752527
+        }
+      },
+      {
+        "layer": 3,
+        "type": "conv",
+        "layer_rel_rmse": 0.6517524704976175,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.44738396529778013,
+          "conv.out_proj": 0.4729958808868931,
+          "feed_forward.w1": 0.4435022796065491,
+          "feed_forward.w3": 0.4490417313562356,
+          "feed_forward.w2": 0.46156309613468527
+        }
+      },
+      {
+        "layer": 4,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.722213125536429,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.454260981913416,
+          "self_attn.k_proj": 0.4646062745337673,
+          "self_attn.v_proj": 0.45237323402103485,
+          "self_attn.o_proj": 0.4557957019914276,
+          "feed_forward.w1": 0.44183029814094893,
+          "feed_forward.w3": 0.4459912620563769,
+          "feed_forward.w2": 0.4502457730324966
+        }
+      },
+      {
+        "layer": 5,
+        "type": "conv",
+        "layer_rel_rmse": 0.7233534708175173,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4542909451286342,
+          "conv.out_proj": 0.47179914234184167,
+          "feed_forward.w1": 0.44656988754285176,
+          "feed_forward.w3": 0.45083061299376903,
+          "feed_forward.w2": 0.45566503059964025
+        }
+      },
+      {
+        "layer": 6,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.766282397816072,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4672107737202302,
+          "self_attn.k_proj": 0.5060192806820802,
+          "self_attn.v_proj": 0.4528458086115336,
+          "self_attn.o_proj": 0.4625166334090714,
+          "feed_forward.w1": 0.4455540639823666,
+          "feed_forward.w3": 0.44900457907126606,
+          "feed_forward.w2": 0.4493413411179404
+        }
+      },
+      {
+        "layer": 7,
+        "type": "conv",
+        "layer_rel_rmse": 0.6724515536395137,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4539272891321836,
+          "conv.out_proj": 0.4777777364769396,
+          "feed_forward.w1": 0.44674376745644406,
+          "feed_forward.w3": 0.4506460290784712,
+          "feed_forward.w2": 0.4576288475357187
+        }
+      },
+      {
+        "layer": 8,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.6985169651120188,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4457137337618915,
+          "self_attn.k_proj": 0.45888010946141433,
+          "self_attn.v_proj": 0.45133427397587944,
+          "self_attn.o_proj": 0.45939270943084903,
+          "feed_forward.w1": 0.44514902639797,
+          "feed_forward.w3": 0.44763103577479557,
+          "feed_forward.w2": 0.4462049036660457
+        }
+      },
+      {
+        "layer": 9,
+        "type": "conv",
+        "layer_rel_rmse": 0.6074115371663409,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.45757030072753335,
+          "conv.out_proj": 0.4734811291379868,
+          "feed_forward.w1": 0.4498520432651794,
+          "feed_forward.w3": 0.4522075306152337,
+          "feed_forward.w2": 0.45339788316144386
+        }
+      },
+      {
+        "layer": 10,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.8245922644841944,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.45791436508285704,
+          "self_attn.k_proj": 0.4877885686117317,
+          "self_attn.v_proj": 0.45369090997806044,
+          "self_attn.o_proj": 0.4607293512624249,
+          "feed_forward.w1": 0.45183003002053546,
+          "feed_forward.w3": 0.4527881255080852,
+          "feed_forward.w2": 0.4485058742162731
+        }
+      },
+      {
+        "layer": 11,
+        "type": "conv",
+        "layer_rel_rmse": 0.6435995581687447,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4567186239072502,
+          "conv.out_proj": 0.4753558443946368,
+          "feed_forward.w1": 0.45370160234199064,
+          "feed_forward.w3": 0.45819278899327576,
+          "feed_forward.w2": 0.4687498102120386
+        }
+      },
+      {
+        "layer": 12,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.7152254044803136,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.447456322188555,
+          "self_attn.k_proj": 0.4616039787410606,
+          "self_attn.v_proj": 0.4531738365521335,
+          "self_attn.o_proj": 0.4585846241783897,
+          "feed_forward.w1": 0.45100498196501,
+          "feed_forward.w3": 0.4522340330577901,
+          "feed_forward.w2": 0.44938436635850343
+        }
+      },
+      {
+        "layer": 13,
+        "type": "conv",
+        "layer_rel_rmse": 0.6623095371032206,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.45848382886386563,
+          "conv.out_proj": 0.4716723167049676,
+          "feed_forward.w1": 0.4586671785886183,
+          "feed_forward.w3": 0.4618480897081348,
+          "feed_forward.w2": 0.46766284447077605
+        }
+      },
+      {
+        "layer": 14,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.8316432975059841,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4593154001164913,
+          "self_attn.k_proj": 0.4691497804074021,
+          "self_attn.v_proj": 0.5295392881940986,
+          "self_attn.o_proj": 0.45993420782969274,
+          "feed_forward.w1": 0.4581034165239989,
+          "feed_forward.w3": 0.4615739812240123,
+          "feed_forward.w2": 0.4694053700828485
+        }
+      },
+      {
+        "layer": 15,
+        "type": "conv",
+        "layer_rel_rmse": 0.5287140685210064,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4523542574303582,
+          "conv.out_proj": 0.4648917022388112,
+          "feed_forward.w1": 0.4478209413894738,
+          "feed_forward.w3": 0.4480665332727741,
+          "feed_forward.w2": 0.4486041304586093
+        }
+      },
+      {
+        "layer": 16,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.5855166278656895,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.45458113126647115,
+          "self_attn.k_proj": 0.4639724299497889,
+          "self_attn.v_proj": 0.49486652159268807,
+          "self_attn.o_proj": 0.4675063193605661,
+          "feed_forward.w1": 0.44479875026912236,
+          "feed_forward.w3": 0.44407333857047865,
+          "feed_forward.w2": 0.44448476922652513
+        }
+      },
+      {
+        "layer": 17,
+        "type": "conv",
+        "layer_rel_rmse": 0.5754573426236559,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4484556952706962,
+          "conv.out_proj": 0.4568554663185909,
+          "feed_forward.w1": 0.4420759499349919,
+          "feed_forward.w3": 0.4409726176692425,
+          "feed_forward.w2": 0.44153045479326813
+        }
+      },
+      {
+        "layer": 18,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.5431855941724196,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.4410740142729389,
+          "self_attn.k_proj": 0.4494361445857045,
+          "self_attn.v_proj": 0.4708308389628166,
+          "self_attn.o_proj": 0.4448661747200621,
+          "feed_forward.w1": 0.4432842081309131,
+          "feed_forward.w3": 0.44286623461989005,
+          "feed_forward.w2": 0.4423972356362938
+        }
+      },
+      {
+        "layer": 19,
+        "type": "conv",
+        "layer_rel_rmse": 0.49619149008669555,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.45755060264078096,
+          "conv.out_proj": 0.4664108900326806,
+          "feed_forward.w1": 0.44666597454284257,
+          "feed_forward.w3": 0.4465691853995452,
+          "feed_forward.w2": 0.44681602789915753
+        }
+      },
+      {
+        "layer": 20,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.5369422824908443,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.44807430753277055,
+          "self_attn.k_proj": 0.46481564359715805,
+          "self_attn.v_proj": 0.552304611404022,
+          "self_attn.o_proj": 0.47161790137121684,
+          "feed_forward.w1": 0.44295123778996576,
+          "feed_forward.w3": 0.4414474080612838,
+          "feed_forward.w2": 0.4418947792068488
+        }
+      },
+      {
+        "layer": 21,
+        "type": "conv",
+        "layer_rel_rmse": 0.5430815381866361,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4525056578583919,
+          "conv.out_proj": 0.461483109966678,
+          "feed_forward.w1": 0.44326872647478155,
+          "feed_forward.w3": 0.44054937552621987,
+          "feed_forward.w2": 0.44086821412919447
+        }
+      },
+      {
+        "layer": 22,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.6653736925423268,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.45131755282677805,
+          "self_attn.k_proj": 0.47973790906513947,
+          "self_attn.v_proj": 0.5154184951782956,
+          "self_attn.o_proj": 0.4613879890152166,
+          "feed_forward.w1": 0.4437541110833334,
+          "feed_forward.w3": 0.44048292779274595,
+          "feed_forward.w2": 0.44911030364672133
+        }
+      },
+      {
+        "layer": 23,
+        "type": "conv",
+        "layer_rel_rmse": 0.4251250459460451,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.4452018943157864,
+          "conv.out_proj": 0.4587047232083555,
+          "feed_forward.w1": 0.441816003133824,
+          "feed_forward.w3": 0.4407371279967767,
+          "feed_forward.w2": 0.45320531913579637
+        }
+      }
+    ]
+  },
+  "ppl": {
+    "nll": 10.609617495069317,
+    "ppl": 40522.69615705109,
+    "kl_vs_bf16": 7.102106690406799,
+    "top1_agree_pct": 4.6875
+  },
+  "prefill_s": 6.000150500000018,
+  "prefill_j": 283.0185769991499,
+  "capabilities": {
+    "cap_total_pct": 0.0,
+    "cap_math_pct": 0.0,
+    "cap_code_pct": 0.0,
+    "cap_logic_fmt_pct": 0.0,
+    "n_passed": 0,
+    "n_total": 16,
+    "total_gen_tokens": 1812,
+    "gen_elapsed_s": 971.4522048000001,
+    "gen_tok_per_s": 1.8652487389979722,
+    "gen_energy_j": 43651.3513096401,
+    "gen_mj_per_tok": 24090.149729381956,
+    "gen_mean_power_w": 44.93412140500203,
+    "peak_vram_mb": 963.77392578125,
+    "details": [
+      {
+        "task_id": "math_1_arith",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 96,
+        "output": ", as the need be one -...... for the,  assume the be. to , and the un ...2., a need... the a be the...... the...... the a be for let...... a the... the the.... the of the the of the. of the the, the the the of the... a the of the, the,... the, the, the the the of of the of the, of a the..."
+      },
+      {
+        "task_id": "math_2_linear",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 96,
+        "output": "a the of the the) the  the or the the the to not the the of the, a to the the the... the less a the the, a ( a the... The the of the ( of the the... of the for... the... the of the  a... of......... for the of the the of the a of the the of the of the  the......,......, The  the. of the,... the not the"
+      },
+      {
+        "task_id": "math_3_system",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 120,
+        "output": "in a the be of the the -, the  in the of the, the ( the, the,  the a the... a ** of the, the () - (... the)...)...) ... the ... the of the the... the... and... the of the... 's...... no.................. the,...... (......... the \"...  11... the, the... the the...... ... - the of the... the of the... the in the of the, the......... the......"
+      },
+      {
+        "task_id": "math_4_percent",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 120,
+        "output": "in a .. a, a a . and a a  the 2. a the  be the , the ,    the ( a , a, a  (; a    a a  a,  a a  a, a  a a the a  a    the, the  a the of the the  the, (  a a the ( a the  the the, a a a (  a )  the give the  a  a the the a the  the, a  the"
+      },
+      {
+        "task_id": "math_5_combo",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 96,
+        "output": "in by of ... by -. and to in ., and. a ( \" the another the  let... the  the  the  the a... the the of we the... R ... ( the the... the the ( the  (  \" , the... the the of  ( R  ......) the   the a  ............... the... the the... the ... The... the... the"
+      },
+      {
+        "task_id": "code_1_palindrome",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 160,
+        "output": "and of a... either. the of the  of the of the. of the...... ( the a of the.... the the, S, the of the of the of of the... not... a the of the of the of the... the of the for a the a a the of of the S the... a the of a of of of the of the of the which a... a the, the of a, the of a, of the of the the of the the of the  the of the the S the of the... the P the the of a... a the of of the...'s the ( of the...  a the of of the... the of a of the... of... the about the... the... of the of the  a a"
+      },
+      {
+        "task_id": "code_2_fib",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 140,
+        "output": "( and (...) and the  the ( the the ( a) ( the ( the the  a ( ( the the. or the, the the ( (  ( of a the in ( a a the the the the not the... the is not it a, the \" a the the a the the a el... the % the the of the the  the the the for of ( the not the the the of the (... or... the the the a the  the  the  the  the not of the be not the the not the the the: the... the of the another the the not... the... the..., the... the the ... the"
+      },
+      {
+        "task_id": "code_3_primes",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 180,
+        "output": "and ands the as  and  and). the ( and ..11. (  and  ( the of  the  the** the and a, the, , the... 's  one) ... the ** the a the the  the the  the the , the the . the of the    the  the the so should the the and the the as the  the the... The...... the the of ' a S the the the the, the the the...... the the...... the the the, the......,, the the the the the the...... and...... the not the (... so, the the the A, the), the of the...s the the the ( the ( the the..., and the,... and... the the the... the the S in the cases... the the"
+      },
+      {
+        "task_id": "code_4_twosum",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 160,
+        "output": "out for the a the... a the the, the as the the, and... the the ' the the out the the with as the by, the of the of the the of the the, the of the of the the the the the the the the the with the the the with the the of and a the the the, the a the... the a both the the the, a the a'... the ' the the and the the of the the, the of the the, the of the the, the of the the of the the of the the the's the the options, the the the a is of the the a of the the the of the the a of the the the... the the a of the, the of the of the the the a of the ( in"
+      },
+      {
+        "task_id": "code_5_rle",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 180,
+        "output": "a S the for the the the  of the the a the the. the . the  the** the  a of the the the, A. the the of the of the the the the the the of the \" a the the the of the, the the a the the a a of the the of the, the of the of the of the, the by... the not the the of a of the by a the the the a of the that the of the the a it the the, a the the the of the the a of the the a of the it the it the the a of the one the the, the of the ( ... of the the of the of the of the of the of the a the of the, the of the the me the  a  the of the further of the of the  the the of the the of the the of the"
+      },
+      {
+        "task_id": "logic_1_order",
+        "category": "logic",
+        "passed": false,
+        "n_tokens": 64,
+        "output": "( or., and, a the of) [ ( ( the the, a the** the ** ( the, or the, ** the the** the of the of the of the two of the for the two ( ** and the of the ** of the of the of the two the the a, and the"
+      },
+      {
+        "task_id": "logic_2_syllogism",
+        "category": "logic",
+        "passed": false,
+        "n_tokens": 80,
+        "output": "....,  the the) the  the).  the  the the of  of  :  of the of the     the of the the of the of the of the of the of the, of the of the  of the the, the... and the,** the,, the the of and the the, the of the of the of"
+      },
+      {
+        "task_id": "logic_3_race",
+        "category": "logic",
+        "passed": false,
+        "n_tokens": 80,
+        "output": "... and of the... ( ** the...** The ( the...'s) ( the ( of  the the ( in  the the of the) the the ( the the the...) the...  the the the the, the the the the the a the state the  a the the of a, the, the the of the, the the of the the of of the of the"
+      },
+      {
+        "task_id": "fmt_1_json",
+        "category": "format",
+        "passed": false,
+        "n_tokens": 80,
+        "output": "** of</think>, be, but N... the in theism of . the  ** and but ** the ** ** and the, of ** a **.** **. by****** of the of it**) the...** of** the** of it of [......  the...** of ( by the) -** of ( in of... a... a the"
+      },
+      {
+        "task_id": "sci_2_orthog",
+        "category": "science",
+        "passed": false,
+        "n_tokens": 80,
+        "output": ")...  the add  the ... the the of  the of the ) the the of  the  the the of the the for the the for the as the the... , the, the, the. the of  the the of the) the the the the of a  the  the a the  the not the a  the the the a a the a"
+      },
+      {
+        "task_id": "sci_3_newton",
+        "category": "science",
+        "passed": false,
+        "n_tokens": 80,
+        "output": "the... I  or the\n\n\n ( in the **D., ( ** ** the** ** ** \n ** the  **, the, **  **  end the  ** ** a the terms the the ' a ( the a ( ** the the **... the of the ** the, the a the ** ** for add ( ** the the the ** the the the, the ** **"
+      }
+    ]
+  }
+}

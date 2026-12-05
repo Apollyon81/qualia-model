@@ -1,0 +1,508 @@
+{
+  "qstats": {
+    "name": "M4a_rot512_gptq_g64_ste",
+    "quant_elapsed_s": 717.0369252,
+    "layers_vram_mb": 438.29833984375,
+    "effective_bpw_layers": 2.506868852353144,
+    "quantized_weights_count": 1465909248,
+    "mean_layer_rel_rmse": 0.5852493204944528,
+    "final_layer_rel_rmse": 0.5812952006480344,
+    "layer_stats": [
+      {
+        "layer": 0,
+        "type": "conv",
+        "layer_rel_rmse": 0.32948767316807637,
+        "refine_before": 0.3136961961181061,
+        "refine_after": 0.3294782223493123,
+        "sub_errs": {
+          "conv.in_proj": 0.171277716755867,
+          "conv.out_proj": 0.08585172146558762,
+          "feed_forward.w1": 0.17979775369167328,
+          "feed_forward.w3": 0.24993614852428436,
+          "feed_forward.w2": 0.06176885589957237
+        }
+      },
+      {
+        "layer": 1,
+        "type": "conv",
+        "layer_rel_rmse": 0.45108261730421706,
+        "refine_before": 0.4205355317327632,
+        "refine_after": 0.4510793474253914,
+        "sub_errs": {
+          "conv.in_proj": 0.15783534944057465,
+          "conv.out_proj": 0.10458502918481827,
+          "feed_forward.w1": 0.1677866131067276,
+          "feed_forward.w3": 0.28694865107536316,
+          "feed_forward.w2": 0.07605971395969391
+        }
+      },
+      {
+        "layer": 2,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.5096274083290027,
+        "refine_before": 0.4912183640726821,
+        "refine_after": 0.5096123552325312,
+        "sub_errs": {
+          "self_attn.q_proj": 0.15415288507938385,
+          "self_attn.k_proj": 0.15109579265117645,
+          "self_attn.v_proj": 0.23965904116630554,
+          "self_attn.o_proj": 0.141459658741951,
+          "feed_forward.w1": 0.13136230409145355,
+          "feed_forward.w3": 0.28516602516174316,
+          "feed_forward.w2": 0.10804008692502975
+        }
+      },
+      {
+        "layer": 3,
+        "type": "conv",
+        "layer_rel_rmse": 0.5482752361487726,
+        "refine_before": 0.5564948161554875,
+        "refine_after": 0.5482774033152985,
+        "sub_errs": {
+          "conv.in_proj": 0.13565967977046967,
+          "conv.out_proj": 0.09911319613456726,
+          "feed_forward.w1": 0.17658987641334534,
+          "feed_forward.w3": 0.26415273547172546,
+          "feed_forward.w2": 0.10705511271953583
+        }
+      },
+      {
+        "layer": 4,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.5236464568552545,
+        "refine_before": 0.5241833565066067,
+        "refine_after": 0.5236482138793136,
+        "sub_errs": {
+          "self_attn.q_proj": 0.1488044261932373,
+          "self_attn.k_proj": 0.14186890423297882,
+          "self_attn.v_proj": 0.2159985899925232,
+          "self_attn.o_proj": 0.13564053177833557,
+          "feed_forward.w1": 0.12857510149478912,
+          "feed_forward.w3": 0.24907593429088593,
+          "feed_forward.w2": 0.09223645180463791
+        }
+      },
+      {
+        "layer": 5,
+        "type": "conv",
+        "layer_rel_rmse": 0.5672191490836455,
+        "refine_before": 0.567976223488204,
+        "refine_after": 0.5672118825394893,
+        "sub_errs": {
+          "conv.in_proj": 0.10263876616954803,
+          "conv.out_proj": 0.07000860571861267,
+          "feed_forward.w1": 0.14953172206878662,
+          "feed_forward.w3": 0.2258513867855072,
+          "feed_forward.w2": 0.0723055750131607
+        }
+      },
+      {
+        "layer": 6,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.5915422588549109,
+        "refine_before": 0.6219376469551542,
+        "refine_after": 0.591541131952666,
+        "sub_errs": {
+          "self_attn.q_proj": 0.11316399276256561,
+          "self_attn.k_proj": 0.12872225046157837,
+          "self_attn.v_proj": 0.17676059901714325,
+          "self_attn.o_proj": 0.08163435757160187,
+          "feed_forward.w1": 0.14339731633663177,
+          "feed_forward.w3": 0.2072191834449768,
+          "feed_forward.w2": 0.0762096717953682
+        }
+      },
+      {
+        "layer": 7,
+        "type": "conv",
+        "layer_rel_rmse": 0.6419540581762033,
+        "refine_before": 0.6664770365082462,
+        "refine_after": 0.6419543115980882,
+        "sub_errs": {
+          "conv.in_proj": 0.09351480007171631,
+          "conv.out_proj": 0.04628746211528778,
+          "feed_forward.w1": 0.15020652115345,
+          "feed_forward.w3": 0.19401933252811432,
+          "feed_forward.w2": 0.07128619402647018
+        }
+      },
+      {
+        "layer": 8,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.5961893021957164,
+        "refine_before": 0.6111860119557174,
+        "refine_after": 0.5961839425488626,
+        "sub_errs": {
+          "self_attn.q_proj": 0.1048453226685524,
+          "self_attn.k_proj": 0.09801378846168518,
+          "self_attn.v_proj": 0.1766311228275299,
+          "self_attn.o_proj": 0.07665111124515533,
+          "feed_forward.w1": 0.10904214531183243,
+          "feed_forward.w3": 0.18568505346775055,
+          "feed_forward.w2": 0.053378909826278687
+        }
+      },
+      {
+        "layer": 9,
+        "type": "conv",
+        "layer_rel_rmse": 0.6621633307155295,
+        "refine_before": 0.6625838751301418,
+        "refine_after": 0.6621712871297794,
+        "sub_errs": {
+          "conv.in_proj": 0.07981383800506592,
+          "conv.out_proj": 0.04961187019944191,
+          "feed_forward.w1": 0.1272449791431427,
+          "feed_forward.w3": 0.16315534710884094,
+          "feed_forward.w2": 0.061988379806280136
+        }
+      },
+      {
+        "layer": 10,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.6095049945862839,
+        "refine_before": 0.6279488509066542,
+        "refine_after": 0.6095039856968602,
+        "sub_errs": {
+          "self_attn.q_proj": 0.07076660543680191,
+          "self_attn.k_proj": 0.09123923629522324,
+          "self_attn.v_proj": 0.12486408650875092,
+          "self_attn.o_proj": 0.050776656717061996,
+          "feed_forward.w1": 0.07333213835954666,
+          "feed_forward.w3": 0.14140301942825317,
+          "feed_forward.w2": 0.046686023473739624
+        }
+      },
+      {
+        "layer": 11,
+        "type": "conv",
+        "layer_rel_rmse": 0.661229192489878,
+        "refine_before": 0.6595293832007928,
+        "refine_after": 0.6612350446140574,
+        "sub_errs": {
+          "conv.in_proj": 0.06872271001338959,
+          "conv.out_proj": 0.044011909514665604,
+          "feed_forward.w1": 0.09745634347200394,
+          "feed_forward.w3": 0.14528235793113708,
+          "feed_forward.w2": 0.057433538138866425
+        }
+      },
+      {
+        "layer": 12,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.5698386012730419,
+        "refine_before": 0.5662809817691338,
+        "refine_after": 0.5698333426458233,
+        "sub_errs": {
+          "self_attn.q_proj": 0.08407353609800339,
+          "self_attn.k_proj": 0.0809648409485817,
+          "self_attn.v_proj": 0.15151210129261017,
+          "self_attn.o_proj": 0.0661715641617775,
+          "feed_forward.w1": 0.07634424418210983,
+          "feed_forward.w3": 0.1528385877609253,
+          "feed_forward.w2": 0.04942777007818222
+        }
+      },
+      {
+        "layer": 13,
+        "type": "conv",
+        "layer_rel_rmse": 0.6484196248533121,
+        "refine_before": 0.6205885035909735,
+        "refine_after": 0.6484182500140134,
+        "sub_errs": {
+          "conv.in_proj": 0.0623113214969635,
+          "conv.out_proj": 0.04580104723572731,
+          "feed_forward.w1": 0.09131905436515808,
+          "feed_forward.w3": 0.14116337895393372,
+          "feed_forward.w2": 0.060268450528383255
+        }
+      },
+      {
+        "layer": 14,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.6648369807622116,
+        "refine_before": 0.7018689531673582,
+        "refine_after": 0.6648366960445664,
+        "sub_errs": {
+          "self_attn.q_proj": 0.07842924445867538,
+          "self_attn.k_proj": 0.09431381523609161,
+          "self_attn.v_proj": 0.14040692150592804,
+          "self_attn.o_proj": 0.0704336017370224,
+          "feed_forward.w1": 0.07128630578517914,
+          "feed_forward.w3": 0.13365128636360168,
+          "feed_forward.w2": 0.05712272971868515
+        }
+      },
+      {
+        "layer": 15,
+        "type": "conv",
+        "layer_rel_rmse": 0.6683742403435674,
+        "refine_before": 0.6968739219625467,
+        "refine_after": 0.6683737892427495,
+        "sub_errs": {
+          "conv.in_proj": 0.08569055795669556,
+          "conv.out_proj": 0.06961651146411896,
+          "feed_forward.w1": 0.10789364576339722,
+          "feed_forward.w3": 0.18266530334949493,
+          "feed_forward.w2": 0.06396564096212387
+        }
+      },
+      {
+        "layer": 16,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.6109959756096583,
+        "refine_before": 0.6207954242174981,
+        "refine_after": 0.6109906912787437,
+        "sub_errs": {
+          "self_attn.q_proj": 0.12485884875059128,
+          "self_attn.k_proj": 0.10125736147165298,
+          "self_attn.v_proj": 0.16598466038703918,
+          "self_attn.o_proj": 0.08262030780315399,
+          "feed_forward.w1": 0.1379743069410324,
+          "feed_forward.w3": 0.19598893821239471,
+          "feed_forward.w2": 0.0625123605132103
+        }
+      },
+      {
+        "layer": 17,
+        "type": "conv",
+        "layer_rel_rmse": 0.6470441186641881,
+        "refine_before": 0.6722417923432167,
+        "refine_after": 0.6470445541764586,
+        "sub_errs": {
+          "conv.in_proj": 0.1105075478553772,
+          "conv.out_proj": 0.06664479523897171,
+          "feed_forward.w1": 0.16127219796180725,
+          "feed_forward.w3": 0.20314639806747437,
+          "feed_forward.w2": 0.05634322017431259
+        }
+      },
+      {
+        "layer": 18,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.5812229768566555,
+        "refine_before": 0.6016691692014235,
+        "refine_after": 0.5812236298518612,
+        "sub_errs": {
+          "self_attn.q_proj": 0.13494038581848145,
+          "self_attn.k_proj": 0.10980438441038132,
+          "self_attn.v_proj": 0.08866565674543381,
+          "self_attn.o_proj": 0.02793636918067932,
+          "feed_forward.w1": 0.1445346474647522,
+          "feed_forward.w3": 0.20296764373779297,
+          "feed_forward.w2": 0.06112156808376312
+        }
+      },
+      {
+        "layer": 19,
+        "type": "conv",
+        "layer_rel_rmse": 0.5813797329434507,
+        "refine_before": 0.5936031645208604,
+        "refine_after": 0.5813767310946168,
+        "sub_errs": {
+          "conv.in_proj": 0.10343677550554276,
+          "conv.out_proj": 0.0638476088643074,
+          "feed_forward.w1": 0.14040425419807434,
+          "feed_forward.w3": 0.1899816244840622,
+          "feed_forward.w2": 0.06380368024110794
+        }
+      },
+      {
+        "layer": 20,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.5739889516082037,
+        "refine_before": 0.583126590209849,
+        "refine_after": 0.5739885713563048,
+        "sub_errs": {
+          "self_attn.q_proj": 0.14169660210609436,
+          "self_attn.k_proj": 0.10332716256380081,
+          "self_attn.v_proj": 0.11581655591726303,
+          "self_attn.o_proj": 0.07503391057252884,
+          "feed_forward.w1": 0.1632242649793625,
+          "feed_forward.w3": 0.19601158797740936,
+          "feed_forward.w2": 0.06295444071292877
+        }
+      },
+      {
+        "layer": 21,
+        "type": "conv",
+        "layer_rel_rmse": 0.6021414961844096,
+        "refine_before": 0.62046155562959,
+        "refine_after": 0.6021380462351331,
+        "sub_errs": {
+          "conv.in_proj": 0.10786400735378265,
+          "conv.out_proj": 0.05713674798607826,
+          "feed_forward.w1": 0.15790432691574097,
+          "feed_forward.w3": 0.19244778156280518,
+          "feed_forward.w2": 0.04499676078557968
+        }
+      },
+      {
+        "layer": 22,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.6245241142126411,
+        "refine_before": 0.6421115949322965,
+        "refine_after": 0.6245267703871283,
+        "sub_errs": {
+          "self_attn.q_proj": 0.091008260846138,
+          "self_attn.k_proj": 0.09101330488920212,
+          "self_attn.v_proj": 0.1314600557088852,
+          "self_attn.o_proj": 0.1317112296819687,
+          "feed_forward.w1": 0.12676943838596344,
+          "feed_forward.w3": 0.15816399455070496,
+          "feed_forward.w2": 0.0738917738199234
+        }
+      },
+      {
+        "layer": 23,
+        "type": "conv",
+        "layer_rel_rmse": 0.5812952006480344,
+        "refine_before": 0.5939947750187607,
+        "refine_after": 0.5812912234619406,
+        "sub_errs": {
+          "conv.in_proj": 0.07216522842645645,
+          "conv.out_proj": 0.06456338614225388,
+          "feed_forward.w1": 0.0955437496304512,
+          "feed_forward.w3": 0.10918808728456497,
+          "feed_forward.w2": 0.04898078739643097
+        }
+      }
+    ]
+  },
+  "ppl": {
+    "nll": 6.359723783006855,
+    "ppl": 578.0866569807273,
+    "kl_vs_bf16": 3.0498926490545273,
+    "top1_agree_pct": 28.271484375
+  },
+  "prefill_s": 6.678753700000016,
+  "prefill_j": 298.97089764479955,
+  "capabilities": {
+    "cap_total_pct": 6.25,
+    "cap_math_pct": 20.0,
+    "cap_code_pct": 0.0,
+    "cap_logic_fmt_pct": 0.0,
+    "n_passed": 1,
+    "n_total": 16,
+    "total_gen_tokens": 748,
+    "gen_elapsed_s": 107.93080050000026,
+    "gen_tok_per_s": 6.930366461981334,
+    "gen_energy_j": 4576.74386420201,
+    "gen_mj_per_tok": 6118.641529681831,
+    "gen_mean_power_w": 42.40442805019313,
+    "peak_vram_mb": 1113.91796875,
+    "details": [
+      {
+        "task_id": "math_1_arith",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 96,
+        "output": "```python\ndef get_2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 *"
+      },
+      {
+        "task_id": "math_2_linear",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 28,
+        "output": "```python\ndef get(x, x):\n    if x != 0:\n        x = 0\n    return x\n```"
+      },
+      {
+        "task_id": "math_3_system",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 39,
+        "output": "```python\ndef get_2: \n    a = 2\n    b = 2\n    a = 2\n    b = 2\n    return a\n```"
+      },
+      {
+        "task_id": "math_4_percent",
+        "category": "math",
+        "passed": true,
+        "n_tokens": 8,
+        "output": "The final answer is 120."
+      },
+      {
+        "task_id": "math_5_combo",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 26,
+        "output": "```python\ndef get_2: \n    # 6\n    # 6\n    return 6\n```"
+      },
+      {
+        "task_id": "code_1_palindrome",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 25,
+        "output": "def is_palindrome():\n    def is_palindrome():\n    return (a, b)\n    return (a, b)\n```"
+      },
+      {
+        "task_id": "code_2_fib",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 28,
+        "output": "def fib(n: int) -> int:\n    if (n) < 0:\n        return n\n    return n\n```"
+      },
+      {
+        "task_id": "code_3_primes",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 25,
+        "output": "def count_primes():\n    def count_primes():\n        return count_primes\n    return count_primes\n```"
+      },
+      {
+        "task_id": "code_4_twosum",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 44,
+        "output": "def merge_two_list(a, b):\n    res = []\n    res = []\n    while a and b:\n        if a < b:\n            res.append(a)\n            res.append(a)\n    return res\n```"
+      },
+      {
+        "task_id": "code_5_rle",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 29,
+        "output": "def run_2: \n    def run_2:\n        if a == 2:\n            return a\n    return a\n```"
+      },
+      {
+        "task_id": "logic_1_order",
+        "category": "logic",
+        "passed": false,
+        "n_tokens": 64,
+        "output": "The answer is the following: 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1."
+      },
+      {
+        "task_id": "logic_2_syllogism",
+        "category": "logic",
+        "passed": false,
+        "n_tokens": 80,
+        "output": "The answer is a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single, a single"
+      },
+      {
+        "task_id": "logic_3_race",
+        "category": "logic",
+        "passed": false,
+        "n_tokens": 80,
+        "output": "The answer is the following: 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1. 1"
+      },
+      {
+        "task_id": "fmt_1_json",
+        "category": "format",
+        "passed": false,
+        "n_tokens": 80,
+        "output": "{\n{\n{\n    \"a: 0.0\n    \"a: 0.0\n    \"a: 0.0\n    \"a: 0.0\n    \"a: 0.0\n    \"a: 0.0\n    \"a: 0.0\n    \"a: 0.0\n    \"a:"
+      },
+      {
+        "task_id": "sci_2_orthog",
+        "category": "science",
+        "passed": false,
+        "n_tokens": 16,
+        "output": "The answer is the sum of the two matrices in the first two matrices."
+      },
+      {
+        "task_id": "sci_3_newton",
+        "category": "science",
+        "passed": false,
+        "n_tokens": 80,
+        "output": "The following is a simple and a simple, a simple and a simple, a simple and a simple, a simple and a simple, a simple and a simple, a simple and a simple, a simple and a simple, a simple and a simple, a simple and a simple, a simple and a simple, a simple and a simple, a simple and a simple, a simple and a simple"
+      }
+    ]
+  }
+}

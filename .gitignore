@@ -1,0 +1,29 @@
+# Modelos e checkpoints (grandes; ficam fora do versionamento)
+model/
+model_archive_*/
+*.gguf
+*.pt
+*.pth
+*.safetensors
+*.bin
+
+# Caches e artefatos de treino
+trainer/v5_cache/
+trainer/v5_candidate_run/
+trainer/artifacts/*.pt
+trainer/artifacts/*.gguf
+trainer/data/*.pt
+trainer/data/*.gguf
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+
+# Backups, logs e temporários
+docs_backups/
+trainer_backups/
+.bg-logs/
+*.log
+*.tmp

@@ -1,0 +1,21 @@
+{
+  "name": "voltron-v5-training-metrics",
+  "title": "Voltron 1.1 Mini v5 training curves",
+  "table_id": "voltron-v5-training-metrics",
+  "rows": [
+    {
+      "run": "OPD_Sheaf_Butterfly_QOFT_24L",
+      "opt_step": 66,
+      "epoch": 3.0,
+      "train_loss": 0.16408265026455576,
+      "train_fwd_kl": 0.10120512479492887,
+      "train_rev_kl": 0.04772321507334709,
+      "train_sheaf": 0.12454237738116221,
+      "val_kl": 0.22600060421973467,
+      "val_ppl": 42.69695631768763,
+      "max_ortho_err": 1.2816361731893267e-06,
+      "id_dev": 0.008216324145905674
+    }
+  ],
+  "timestamp": 1796433129.8932967
+}

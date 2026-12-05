@@ -1,0 +1,58 @@
+{
+  "mode": "smoke",
+  "status": "PASSED",
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "vram_gb": 4.29,
+  "m6_base_ckpt": "artifacts/voltron_m6_g32_packed.pt",
+  "budget_guard": {
+    "max_budget_usd": 5.0,
+    "gpu_hourly_rate_usd": 2.5,
+    "storage_budget_usd": 0.5,
+    "max_wall_minutes": 90.0,
+    "t_start": 95503.8766161
+  },
+  "elapsed_s": 86.08,
+  "estimated_total_usd": 0.5598,
+  "remaining_of_25_credits_usd": 24.4402,
+  "onpolicy_rollout_shape": [
+    2,
+    128
+  ],
+  "stage1_meta": {
+    "start_layer": 22,
+    "val_kl_before": 0.18928490579128265,
+    "val_ppl_before": 90.83011658347772,
+    "val_kl_best": 0.18812578916549683,
+    "stopped_early": "",
+    "elapsed_s": 9.381270199999562,
+    "history": [
+      {
+        "epoch": 1,
+        "train_kl": 0.3357890248298645,
+        "val_kl": 0.18812578916549683,
+        "val_ppl": 89.99199988160888
+      }
+    ]
+  },
+  "stage2_meta": {
+    "target_layers": [
+      23
+    ],
+    "val_kl_before": 0.18775955587625504,
+    "val_ppl_before": 90.07206852372138,
+    "hard_val_kl_best": 0.18775955587625504,
+    "max_ortho_err": 0.0,
+    "stopped_early": "",
+    "elapsed_s": 5.0878194000106305,
+    "history": [
+      {
+        "epoch": 1,
+        "train_kl": 0.30034520477056503,
+        "hard_val_kl": 0.1880929321050644,
+        "hard_val_ppl": 90.42646931646394,
+        "max_ortho_err": 5.063247044745367e-06
+      }
+    ]
+  },
+  "verified_export_mb": 826.25
+}

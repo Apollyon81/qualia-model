@@ -1,0 +1,29 @@
+{
+  "synced_at_utc": "2026-12-04T15:34:49Z",
+  "cloud_source": {
+    "source_path": "C:\\Users\\Taiwue\\Downloads\\voltron_v5_opd_sheaf_butterfly_qoft_24l.pt",
+    "size_mb": 0.91,
+    "sha256": "9015c554fe60b845040bb7f437b4fe7e5f1ec59e83ff0fb4642a7e2f0061acdc",
+    "format": ".pt",
+    "artifact_kind": "adapter_on_m6",
+    "loader_verified": true,
+    "top_keys": [
+      "adapt_op",
+      "adapt_w2",
+      "adapter_kind",
+      "adapters",
+      "base",
+      "block_size",
+      "max_ortho_err",
+      "min_det",
+      "separate_w1_w3"
+    ],
+    "n_adapter_tensors": 72,
+    "adapter_block_size": 64
+  },
+  "installed_path": "C:\\Users\\Taiwue\\Documents\\IA-geometric\\qualia-model\\model\\voltron_v5_opd_sheaf_butterfly_qoft_24l.pt",
+  "installed_sha256": "9015c554fe60b845040bb7f437b4fe7e5f1ec59e83ff0fb4642a7e2f0061acdc",
+  "post_install_loader_verified": true,
+  "previous_local_backup": null,
+  "cloud_report_copied": null
+}

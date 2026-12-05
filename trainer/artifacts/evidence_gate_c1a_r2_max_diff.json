@@ -1,0 +1,6 @@
+{
+  "key": "gate_c1a_r2_max_diff",
+  "description": "Max abs output diff in FP32 across all 11 LFM3 attention layers after exact SpinQuant R2 (v_proj <-> o_proj) head-group absorption",
+  "timestamp": 1796423706.8915956,
+  "data": null
+}

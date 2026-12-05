@@ -1,0 +1,194 @@
+{
+  "n_passed_24": 20,
+  "n_total_24": 24,
+  "cap24_total_pct": 83.33333333333333,
+  "cap16_total_pct": 81.25,
+  "n_passed_16": 13,
+  "cap24_math_pct": 75.0,
+  "cap24_code_pct": 100.0,
+  "cap24_logic_fmt_pct": 75.0,
+  "details": [
+    {
+      "task_id": "math_1_arith",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 16,
+      "output": "37 * 24 = 888\n888 - 118 = 770"
+    },
+    {
+      "task_id": "math_2_linear",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 5,
+      "output": "x = 18"
+    },
+    {
+      "task_id": "math_3_system",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 70,
+      "output": "a + b = 25\na - b = 7\n\nAdding the two equations, we get:\n2a = 32\na = 16\n\nSubtracting the second equation from the first, we get:\n2b = 18\nb = 9\n\nTherefore, a * b = 16 * 9 = 144"
+    },
+    {
+      "task_id": "math_4_percent",
+      "category": "math",
+      "passed": false,
+      "n_tokens": 11,
+      "output": "The final price of the jacket is $144."
+    },
+    {
+      "task_id": "math_5_combo",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 49,
+      "output": "$\\binom{6}{3} = \\frac{6!}{3!(6-3)!} = \\frac{6 \\cdot 5 \\cdot 4}{3 \\cdot 2 \\cdot 1} = 20$"
+    },
+    {
+      "task_id": "code_1_palindrome",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 37,
+      "output": "def is_palindrome(s: str) -> bool:\n    s = ''.join(char for char in s if char.isalnum()).lower()\n    return s == s[::-1]"
+    },
+    {
+      "task_id": "code_2_fib",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 50,
+      "output": "def fib(n: int) -> int:\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fib(n-1) + fib(n-2)"
+    },
+    {
+      "task_id": "code_3_primes",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 86,
+      "output": "def count_primes(n: int) -> int:\n    primes = []\n    for i in range(2, n):\n        is_prime = True\n        for j in range(2, int(i ** 0.5) + 1):\n            if i % j == 0:\n                is_prime = False\n                break\n        if is_prime:\n            primes.append(i)\n    return len(primes)"
+    },
+    {
+      "task_id": "code_4_twosum",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 55,
+      "output": "def two_sum(nums: list[int], target: int) -> list[int]:\n    seen = {}\n    for i, num in enumerate(nums):\n        if target - num in seen:\n            return [seen[target - num], i]\n        seen[num] = i"
+    },
+    {
+      "task_id": "code_5_rle",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 102,
+      "output": "def run_length_encode(s: str) -> list[tuple[str, int]]:\n    if not s:\n        return []\n    result = []\n    current_char = s[0]\n    count = 1\n    for char in s[1:]:\n        if char == current_char:\n            count += 1\n        else:\n            result.append((current_char, count))\n            current_char = char\n            count = 1\n    result.append((current_char, count))\n    return result"
+    },
+    {
+      "task_id": "logic_1_order",
+      "category": "logic",
+      "passed": false,
+      "n_tokens": 2,
+      "output": "Bob"
+    },
+    {
+      "task_id": "logic_2_syllogism",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 32,
+      "output": "No, because the premises state that all blorps are zigs and no zigs are kels, so blorps cannot be kels."
+    },
+    {
+      "task_id": "logic_3_race",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 8,
+      "output": "You are now in second place."
+    },
+    {
+      "task_id": "fmt_1_json",
+      "category": "format",
+      "passed": true,
+      "n_tokens": 22,
+      "output": "{\n \"element\": \"Carbon\",\n \"symbol\": \"C\",\n \"atomic_number\": 6\n}"
+    },
+    {
+      "task_id": "sci_2_orthog",
+      "category": "science",
+      "passed": true,
+      "n_tokens": 14,
+      "output": "||Qx||_2 = ||x||_2."
+    },
+    {
+      "task_id": "sci_3_newton",
+      "category": "science",
+      "passed": false,
+      "n_tokens": 52,
+      "output": "The conservative force F is related to the potential energy E(r) by the formula:\n\nF(r) = -dE(r)/dr\n\nwhere dE(r)/dr is the derivative of the potential energy E(r) with respect to the position r."
+    },
+    {
+      "task_id": "math_6_arith_series",
+      "category": "math",
+      "passed": false,
+      "n_tokens": 13,
+      "output": "The sum of the first 10 terms is 550."
+    },
+    {
+      "task_id": "math_7_modpow",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 17,
+      "output": "3^7 = 2187\n2187 mod 10 = 7"
+    },
+    {
+      "task_id": "math_8_work_rate",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 112,
+      "output": "Let's assume the total volume of the tank is 1 unit.\n\nPipe A fills the tank in 6 hours, so its rate is 1/6 units per hour.\nPipe B fills the tank in 3 hours, so its rate is 1/3 units per hour.\n\nWhen working together, their combined rate is 1/6 + 1/3 = 1/6 + 2/6 = 3/6 = 1/2 units per hour.\n\nSo, they take 2 hours to fill the tank."
+    },
+    {
+      "task_id": "code_6_bsearch",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 92,
+      "output": "def binary_search(nums: list[int], target: int) -> int:\n    left, right = 0, len(nums) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if nums[mid] == target:\n            return mid\n        elif nums[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1"
+    },
+    {
+      "task_id": "code_7_anagram",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 46,
+      "output": "def is_anagram(a: str, b: str) -> bool:\n    a = a.lower().replace(\" \", \"\")\n    b = b.lower().replace(\" \", \"\")\n    return sorted(a) == sorted(b)"
+    },
+    {
+      "task_id": "code_8_flatten",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 47,
+      "output": "def flatten(nested: list) -> list:\n    result = []\n    for item in nested:\n        if isinstance(item, list):\n            result.extend(flatten(item))\n        else:\n            result.append(item)\n    return result"
+    },
+    {
+      "task_id": "logic_4_switches",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 26,
+      "output": "Yes, we can conclude that it did not rain. If the street is not wet, then it is not raining."
+    },
+    {
+      "task_id": "fmt_2_json_list",
+      "category": "format",
+      "passed": true,
+      "n_tokens": 29,
+      "output": "{\n  \"planet\": \"Mars\",\n  \"order_from_sun\": 4,\n  \"moons\": 2\n}"
+    }
+  ],
+  "name": "OPD_Sheaf_Butterfly_QOFT_Triton_L4",
+  "stage": "v5_triton_champion",
+  "ppl_test": 45.76183948359266,
+  "ppl_val": 40.98379674020887,
+  "kl_test": 0.29443633323535323,
+  "kl_val": 0.21511806827038527,
+  "top1_test_pct": 71.97265625,
+  "n_passed_24_semantic": 21,
+  "gen_mj_per_tok": 4837.1623864108315,
+  "gen_tok_per_s": 9.773356260724372,
+  "gen_mean_power_w": 47.275311293368745,
+  "peak_vram_mb": 1438.2724609375,
+  "size_gb": 0.827162147,
+  "adapter_mb": 0.91,
+  "max_ortho_err": 1.1666415957733989e-06

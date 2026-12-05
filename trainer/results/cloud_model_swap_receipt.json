@@ -1,0 +1,10 @@
+{
+  "swapped_at_utc": "2026-12-04T15:51:16Z",
+  "adapter_path": "C:\\Users\\Taiwue\\Documents\\IA-geometric\\qualia-model\\model\\voltron_qoft_l12_23_adapters.pt",
+  "previous_adapter_backup": "C:\\Users\\Taiwue\\Documents\\IA-geometric\\qualia-model\\model\\checkpoints_ablation\\local_backups\\voltron_qoft_l12_23_adapters_local_backup_20261204_125116.pt",
+  "previous_adapter_sha256": "eff8244391c23b097d3312155a5fb0179620500cb10c342dba54430ebc3c25e0",
+  "installed_adapter_sha256": "9015c554fe60b845040bb7f437b4fe7e5f1ec59e83ff0fb4642a7e2f0061acdc",
+  "source_champion": "C:\\Users\\Taiwue\\Documents\\IA-geometric\\qualia-model\\model\\voltron_v5_opd_sheaf_butterfly_qoft_24l.pt",
+  "clean_gguf_unchanged": true,
+  "m6_base_unchanged": true
+}

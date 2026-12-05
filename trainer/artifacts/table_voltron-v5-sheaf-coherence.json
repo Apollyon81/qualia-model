@@ -1,0 +1,22 @@
+{
+  "name": "voltron-v5-sheaf-coherence",
+  "title": "Voltron 1.1 Mini v5 SO(k) sheaf transport audit",
+  "table_id": "voltron-v5-sheaf-coherence",
+  "rows": [
+    {
+      "model": "OPD_Sheaf_Butterfly_QOFT_24L",
+      "so64_mean_dist": 0.0868,
+      "so64_late_dist": 0.0915,
+      "so64_weighted_dist": 0.0683,
+      "so64_raw_ok_dist": 0.0926,
+      "so64_raw_det_mismatches": 1,
+      "so64_excess_coboundary": -0.0057,
+      "so64_late_excess_coboundary": -0.0073,
+      "so32_mean_dist": 0.0675,
+      "so32_d_shear_O2": 0.0337,
+      "so32_holonomy_diff_O3": 0.0615,
+      "so32_excess_coboundary": -0.007
+    }
+  ],
+  "timestamp": 1796433129.897675
+}

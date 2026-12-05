@@ -1,0 +1,775 @@
+{
+  "population": "disjoint val_tokens (16x256, 256 subsampled token states/layer, PCA k=64)",
+  "M6_2trit_H2048_g32_GPTAQ": {
+    "proj_dim": 64,
+    "mean_transport_dist_Ok": 0.1147,
+    "late_L19_23_transport_dist_Ok": 0.0996,
+    "mean_excess_sheaf_coboundary": 0.0024,
+    "late_L19_23_excess_sheaf_coboundary": 0.0037,
+    "per_edge": [
+      {
+        "edge": "L0->L1",
+        "transport_dist_Ok": 0.0678,
+        "ref_coboundary_rel": 0.6689,
+        "stu_coboundary_under_ref_R": 0.6712,
+        "stu_intrinsic_coboundary": 0.6701,
+        "excess_sheaf_coboundary": 0.0023
+      },
+      {
+        "edge": "L1->L2",
+        "transport_dist_Ok": 0.2608,
+        "ref_coboundary_rel": 0.6268,
+        "stu_coboundary_under_ref_R": 0.6236,
+        "stu_intrinsic_coboundary": 0.6208,
+        "excess_sheaf_coboundary": -0.0032
+      },
+      {
+        "edge": "L2->L3",
+        "transport_dist_Ok": 0.0818,
+        "ref_coboundary_rel": 0.4689,
+        "stu_coboundary_under_ref_R": 0.4714,
+        "stu_intrinsic_coboundary": 0.4679,
+        "excess_sheaf_coboundary": 0.0025
+      },
+      {
+        "edge": "L3->L4",
+        "transport_dist_Ok": 0.0806,
+        "ref_coboundary_rel": 0.4081,
+        "stu_coboundary_under_ref_R": 0.4147,
+        "stu_intrinsic_coboundary": 0.4111,
+        "excess_sheaf_coboundary": 0.0066
+      },
+      {
+        "edge": "L4->L5",
+        "transport_dist_Ok": 0.0849,
+        "ref_coboundary_rel": 0.4658,
+        "stu_coboundary_under_ref_R": 0.4655,
+        "stu_intrinsic_coboundary": 0.4631,
+        "excess_sheaf_coboundary": -0.0003
+      },
+      {
+        "edge": "L5->L6",
+        "transport_dist_Ok": 0.1036,
+        "ref_coboundary_rel": 0.334,
+        "stu_coboundary_under_ref_R": 0.3372,
+        "stu_intrinsic_coboundary": 0.3324,
+        "excess_sheaf_coboundary": 0.0032
+      },
+      {
+        "edge": "L6->L7",
+        "transport_dist_Ok": 0.094,
+        "ref_coboundary_rel": 0.3309,
+        "stu_coboundary_under_ref_R": 0.3328,
+        "stu_intrinsic_coboundary": 0.3284,
+        "excess_sheaf_coboundary": 0.0019
+      },
+      {
+        "edge": "L7->L8",
+        "transport_dist_Ok": 0.2642,
+        "ref_coboundary_rel": 0.3484,
+        "stu_coboundary_under_ref_R": 0.3483,
+        "stu_intrinsic_coboundary": 0.3421,
+        "excess_sheaf_coboundary": -0.0001
+      },
+      {
+        "edge": "L8->L9",
+        "transport_dist_Ok": 0.0922,
+        "ref_coboundary_rel": 0.3383,
+        "stu_coboundary_under_ref_R": 0.3457,
+        "stu_intrinsic_coboundary": 0.3407,
+        "excess_sheaf_coboundary": 0.0074
+      },
+      {
+        "edge": "L9->L10",
+        "transport_dist_Ok": 0.1103,
+        "ref_coboundary_rel": 0.3959,
+        "stu_coboundary_under_ref_R": 0.4018,
+        "stu_intrinsic_coboundary": 0.3951,
+        "excess_sheaf_coboundary": 0.0059
+      },
+      {
+        "edge": "L10->L11",
+        "transport_dist_Ok": 0.0919,
+        "ref_coboundary_rel": 0.3777,
+        "stu_coboundary_under_ref_R": 0.3805,
+        "stu_intrinsic_coboundary": 0.374,
+        "excess_sheaf_coboundary": 0.0028
+      },
+      {
+        "edge": "L11->L12",
+        "transport_dist_Ok": 0.1155,
+        "ref_coboundary_rel": 0.4027,
+        "stu_coboundary_under_ref_R": 0.4092,
+        "stu_intrinsic_coboundary": 0.4036,
+        "excess_sheaf_coboundary": 0.0065
+      },
+      {
+        "edge": "L12->L13",
+        "transport_dist_Ok": 0.0987,
+        "ref_coboundary_rel": 0.4769,
+        "stu_coboundary_under_ref_R": 0.4773,
+        "stu_intrinsic_coboundary": 0.4747,
+        "excess_sheaf_coboundary": 0.0004
+      },
+      {
+        "edge": "L13->L14",
+        "transport_dist_Ok": 0.1231,
+        "ref_coboundary_rel": 0.5589,
+        "stu_coboundary_under_ref_R": 0.565,
+        "stu_intrinsic_coboundary": 0.5611,
+        "excess_sheaf_coboundary": 0.0061
+      },
+      {
+        "edge": "L14->L15",
+        "transport_dist_Ok": 0.0681,
+        "ref_coboundary_rel": 0.3081,
+        "stu_coboundary_under_ref_R": 0.3091,
+        "stu_intrinsic_coboundary": 0.3056,
+        "excess_sheaf_coboundary": 0.001
+      },
+      {
+        "edge": "L15->L16",
+        "transport_dist_Ok": 0.2544,
+        "ref_coboundary_rel": 0.2793,
+        "stu_coboundary_under_ref_R": 0.2837,
+        "stu_intrinsic_coboundary": 0.2803,
+        "excess_sheaf_coboundary": 0.0043
+      },
+      {
+        "edge": "L16->L17",
+        "transport_dist_Ok": 0.0646,
+        "ref_coboundary_rel": 0.2866,
+        "stu_coboundary_under_ref_R": 0.2837,
+        "stu_intrinsic_coboundary": 0.2808,
+        "excess_sheaf_coboundary": -0.0029
+      },
+      {
+        "edge": "L17->L18",
+        "transport_dist_Ok": 0.0689,
+        "ref_coboundary_rel": 0.2637,
+        "stu_coboundary_under_ref_R": 0.2602,
+        "stu_intrinsic_coboundary": 0.2568,
+        "excess_sheaf_coboundary": -0.0035
+      },
+      {
+        "edge": "L18->L19",
+        "transport_dist_Ok": 0.1148,
+        "ref_coboundary_rel": 0.3479,
+        "stu_coboundary_under_ref_R": 0.3481,
+        "stu_intrinsic_coboundary": 0.3446,
+        "excess_sheaf_coboundary": 0.0002
+      },
+      {
+        "edge": "L19->L20",
+        "transport_dist_Ok": 0.0862,
+        "ref_coboundary_rel": 0.2877,
+        "stu_coboundary_under_ref_R": 0.2845,
+        "stu_intrinsic_coboundary": 0.2806,
+        "excess_sheaf_coboundary": -0.0032
+      },
+      {
+        "edge": "L20->L21",
+        "transport_dist_Ok": 0.0727,
+        "ref_coboundary_rel": 0.3563,
+        "stu_coboundary_under_ref_R": 0.3504,
+        "stu_intrinsic_coboundary": 0.3482,
+        "excess_sheaf_coboundary": -0.0059
+      },
+      {
+        "edge": "L21->L22",
+        "transport_dist_Ok": 0.1333,
+        "ref_coboundary_rel": 0.4697,
+        "stu_coboundary_under_ref_R": 0.4807,
+        "stu_intrinsic_coboundary": 0.476,
+        "excess_sheaf_coboundary": 0.011
+      },
+      {
+        "edge": "L22->L23",
+        "transport_dist_Ok": 0.1061,
+        "ref_coboundary_rel": 0.4312,
+        "stu_coboundary_under_ref_R": 0.4443,
+        "stu_intrinsic_coboundary": 0.4394,
+        "excess_sheaf_coboundary": 0.013
+      }
+    ]
+  },
+  "QAT_PureKL_Cayley_HESTIA": {
+    "proj_dim": 64,
+    "mean_transport_dist_Ok": 0.1067,
+    "late_L19_23_transport_dist_Ok": 0.0987,
+    "mean_excess_sheaf_coboundary": -0.0018,
+    "late_L19_23_excess_sheaf_coboundary": -0.0091,
+    "per_edge": [
+      {
+        "edge": "L0->L1",
+        "transport_dist_Ok": 0.0678,
+        "ref_coboundary_rel": 0.6689,
+        "stu_coboundary_under_ref_R": 0.6712,
+        "stu_intrinsic_coboundary": 0.6701,
+        "excess_sheaf_coboundary": 0.0023
+      },
+      {
+        "edge": "L1->L2",
+        "transport_dist_Ok": 0.2608,
+        "ref_coboundary_rel": 0.6268,
+        "stu_coboundary_under_ref_R": 0.6236,
+        "stu_intrinsic_coboundary": 0.6208,
+        "excess_sheaf_coboundary": -0.0032
+      },
+      {
+        "edge": "L2->L3",
+        "transport_dist_Ok": 0.0818,
+        "ref_coboundary_rel": 0.4689,
+        "stu_coboundary_under_ref_R": 0.4714,
+        "stu_intrinsic_coboundary": 0.4679,
+        "excess_sheaf_coboundary": 0.0025
+      },
+      {
+        "edge": "L3->L4",
+        "transport_dist_Ok": 0.0806,
+        "ref_coboundary_rel": 0.4081,
+        "stu_coboundary_under_ref_R": 0.4147,
+        "stu_intrinsic_coboundary": 0.4111,
+        "excess_sheaf_coboundary": 0.0066
+      },
+      {
+        "edge": "L4->L5",
+        "transport_dist_Ok": 0.0849,
+        "ref_coboundary_rel": 0.4658,
+        "stu_coboundary_under_ref_R": 0.4655,
+        "stu_intrinsic_coboundary": 0.4631,
+        "excess_sheaf_coboundary": -0.0003
+      },
+      {
+        "edge": "L5->L6",
+        "transport_dist_Ok": 0.1036,
+        "ref_coboundary_rel": 0.334,
+        "stu_coboundary_under_ref_R": 0.3372,
+        "stu_intrinsic_coboundary": 0.3324,
+        "excess_sheaf_coboundary": 0.0032
+      },
+      {
+        "edge": "L6->L7",
+        "transport_dist_Ok": 0.094,
+        "ref_coboundary_rel": 0.3309,
+        "stu_coboundary_under_ref_R": 0.3328,
+        "stu_intrinsic_coboundary": 0.3284,
+        "excess_sheaf_coboundary": 0.0019
+      },
+      {
+        "edge": "L7->L8",
+        "transport_dist_Ok": 0.2642,
+        "ref_coboundary_rel": 0.3484,
+        "stu_coboundary_under_ref_R": 0.3483,
+        "stu_intrinsic_coboundary": 0.3421,
+        "excess_sheaf_coboundary": -0.0001
+      },
+      {
+        "edge": "L8->L9",
+        "transport_dist_Ok": 0.0922,
+        "ref_coboundary_rel": 0.3383,
+        "stu_coboundary_under_ref_R": 0.3457,
+        "stu_intrinsic_coboundary": 0.3407,
+        "excess_sheaf_coboundary": 0.0074
+      },
+      {
+        "edge": "L9->L10",
+        "transport_dist_Ok": 0.1103,
+        "ref_coboundary_rel": 0.3959,
+        "stu_coboundary_under_ref_R": 0.4018,
+        "stu_intrinsic_coboundary": 0.3951,
+        "excess_sheaf_coboundary": 0.0059
+      },
+      {
+        "edge": "L10->L11",
+        "transport_dist_Ok": 0.0919,
+        "ref_coboundary_rel": 0.3777,
+        "stu_coboundary_under_ref_R": 0.3805,
+        "stu_intrinsic_coboundary": 0.374,
+        "excess_sheaf_coboundary": 0.0028
+      },
+      {
+        "edge": "L11->L12",
+        "transport_dist_Ok": 0.1161,
+        "ref_coboundary_rel": 0.4027,
+        "stu_coboundary_under_ref_R": 0.4084,
+        "stu_intrinsic_coboundary": 0.4027,
+        "excess_sheaf_coboundary": 0.0057
+      },
+      {
+        "edge": "L12->L13",
+        "transport_dist_Ok": 0.0987,
+        "ref_coboundary_rel": 0.4769,
+        "stu_coboundary_under_ref_R": 0.4794,
+        "stu_intrinsic_coboundary": 0.4767,
+        "excess_sheaf_coboundary": 0.0025
+      },
+      {
+        "edge": "L13->L14",
+        "transport_dist_Ok": 0.1276,
+        "ref_coboundary_rel": 0.5589,
+        "stu_coboundary_under_ref_R": 0.5413,
+        "stu_intrinsic_coboundary": 0.537,
+        "excess_sheaf_coboundary": -0.0176
+      },
+      {
+        "edge": "L14->L15",
+        "transport_dist_Ok": 0.0693,
+        "ref_coboundary_rel": 0.3081,
+        "stu_coboundary_under_ref_R": 0.304,
+        "stu_intrinsic_coboundary": 0.3004,
+        "excess_sheaf_coboundary": -0.0042
+      },
+      {
+        "edge": "L15->L16",
+        "transport_dist_Ok": 0.0686,
+        "ref_coboundary_rel": 0.2793,
+        "stu_coboundary_under_ref_R": 0.2783,
+        "stu_intrinsic_coboundary": 0.2751,
+        "excess_sheaf_coboundary": -0.001
+      },
+      {
+        "edge": "L16->L17",
+        "transport_dist_Ok": 0.0673,
+        "ref_coboundary_rel": 0.2866,
+        "stu_coboundary_under_ref_R": 0.2812,
+        "stu_intrinsic_coboundary": 0.2782,
+        "excess_sheaf_coboundary": -0.0054
+      },
+      {
+        "edge": "L17->L18",
+        "transport_dist_Ok": 0.067,
+        "ref_coboundary_rel": 0.2637,
+        "stu_coboundary_under_ref_R": 0.2532,
+        "stu_intrinsic_coboundary": 0.2495,
+        "excess_sheaf_coboundary": -0.0105
+      },
+      {
+        "edge": "L18->L19",
+        "transport_dist_Ok": 0.1122,
+        "ref_coboundary_rel": 0.3479,
+        "stu_coboundary_under_ref_R": 0.343,
+        "stu_intrinsic_coboundary": 0.3396,
+        "excess_sheaf_coboundary": -0.0048
+      },
+      {
+        "edge": "L19->L20",
+        "transport_dist_Ok": 0.0842,
+        "ref_coboundary_rel": 0.2877,
+        "stu_coboundary_under_ref_R": 0.2741,
+        "stu_intrinsic_coboundary": 0.2704,
+        "excess_sheaf_coboundary": -0.0137
+      },
+      {
+        "edge": "L20->L21",
+        "transport_dist_Ok": 0.0725,
+        "ref_coboundary_rel": 0.3563,
+        "stu_coboundary_under_ref_R": 0.3516,
+        "stu_intrinsic_coboundary": 0.3493,
+        "excess_sheaf_coboundary": -0.0047
+      },
+      {
+        "edge": "L21->L22",
+        "transport_dist_Ok": 0.1299,
+        "ref_coboundary_rel": 0.4697,
+        "stu_coboundary_under_ref_R": 0.4519,
+        "stu_intrinsic_coboundary": 0.4472,
+        "excess_sheaf_coboundary": -0.0178
+      },
+      {
+        "edge": "L22->L23",
+        "transport_dist_Ok": 0.1081,
+        "ref_coboundary_rel": 0.4312,
+        "stu_coboundary_under_ref_R": 0.4312,
+        "stu_intrinsic_coboundary": 0.4262,
+        "excess_sheaf_coboundary": -0.0
+      }
+    ]
+  },
+  "QOFT_CayleyNeumann_PureKL": {
+    "proj_dim": 64,
+    "mean_transport_dist_Ok": 0.1147,
+    "late_L19_23_transport_dist_Ok": 0.0996,
+    "mean_excess_sheaf_coboundary": 0.0024,
+    "late_L19_23_excess_sheaf_coboundary": 0.0037,
+    "per_edge": [
+      {
+        "edge": "L0->L1",
+        "transport_dist_Ok": 0.0678,
+        "ref_coboundary_rel": 0.6689,
+        "stu_coboundary_under_ref_R": 0.6712,
+        "stu_intrinsic_coboundary": 0.6701,
+        "excess_sheaf_coboundary": 0.0023
+      },
+      {
+        "edge": "L1->L2",
+        "transport_dist_Ok": 0.2608,
+        "ref_coboundary_rel": 0.6268,
+        "stu_coboundary_under_ref_R": 0.6236,
+        "stu_intrinsic_coboundary": 0.6208,
+        "excess_sheaf_coboundary": -0.0032
+      },
+      {
+        "edge": "L2->L3",
+        "transport_dist_Ok": 0.0818,
+        "ref_coboundary_rel": 0.4689,
+        "stu_coboundary_under_ref_R": 0.4714,
+        "stu_intrinsic_coboundary": 0.4679,
+        "excess_sheaf_coboundary": 0.0025
+      },
+      {
+        "edge": "L3->L4",
+        "transport_dist_Ok": 0.0806,
+        "ref_coboundary_rel": 0.4081,
+        "stu_coboundary_under_ref_R": 0.4147,
+        "stu_intrinsic_coboundary": 0.4111,
+        "excess_sheaf_coboundary": 0.0066
+      },
+      {
+        "edge": "L4->L5",
+        "transport_dist_Ok": 0.0849,
+        "ref_coboundary_rel": 0.4658,
+        "stu_coboundary_under_ref_R": 0.4655,
+        "stu_intrinsic_coboundary": 0.4631,
+        "excess_sheaf_coboundary": -0.0003
+      },
+      {
+        "edge": "L5->L6",
+        "transport_dist_Ok": 0.1036,
+        "ref_coboundary_rel": 0.334,
+        "stu_coboundary_under_ref_R": 0.3372,
+        "stu_intrinsic_coboundary": 0.3324,
+        "excess_sheaf_coboundary": 0.0032
+      },
+      {
+        "edge": "L6->L7",
+        "transport_dist_Ok": 0.094,
+        "ref_coboundary_rel": 0.3309,
+        "stu_coboundary_under_ref_R": 0.3328,
+        "stu_intrinsic_coboundary": 0.3284,
+        "excess_sheaf_coboundary": 0.0019
+      },
+      {
+        "edge": "L7->L8",
+        "transport_dist_Ok": 0.2642,
+        "ref_coboundary_rel": 0.3484,
+        "stu_coboundary_under_ref_R": 0.3483,
+        "stu_intrinsic_coboundary": 0.3421,
+        "excess_sheaf_coboundary": -0.0001
+      },
+      {
+        "edge": "L8->L9",
+        "transport_dist_Ok": 0.0922,
+        "ref_coboundary_rel": 0.3383,
+        "stu_coboundary_under_ref_R": 0.3457,
+        "stu_intrinsic_coboundary": 0.3407,
+        "excess_sheaf_coboundary": 0.0074
+      },
+      {
+        "edge": "L9->L10",
+        "transport_dist_Ok": 0.1103,
+        "ref_coboundary_rel": 0.3959,
+        "stu_coboundary_under_ref_R": 0.4018,
+        "stu_intrinsic_coboundary": 0.3951,
+        "excess_sheaf_coboundary": 0.0059
+      },
+      {
+        "edge": "L10->L11",
+        "transport_dist_Ok": 0.0919,
+        "ref_coboundary_rel": 0.3777,
+        "stu_coboundary_under_ref_R": 0.3805,
+        "stu_intrinsic_coboundary": 0.374,
+        "excess_sheaf_coboundary": 0.0028
+      },
+      {
+        "edge": "L11->L12",
+        "transport_dist_Ok": 0.1155,
+        "ref_coboundary_rel": 0.4027,
+        "stu_coboundary_under_ref_R": 0.4092,
+        "stu_intrinsic_coboundary": 0.4036,
+        "excess_sheaf_coboundary": 0.0065
+      },
+      {
+        "edge": "L12->L13",
+        "transport_dist_Ok": 0.0987,
+        "ref_coboundary_rel": 0.4769,
+        "stu_coboundary_under_ref_R": 0.4773,
+        "stu_intrinsic_coboundary": 0.4747,
+        "excess_sheaf_coboundary": 0.0004
+      },
+      {
+        "edge": "L13->L14",
+        "transport_dist_Ok": 0.1231,
+        "ref_coboundary_rel": 0.5589,
+        "stu_coboundary_under_ref_R": 0.565,
+        "stu_intrinsic_coboundary": 0.5611,
+        "excess_sheaf_coboundary": 0.0061
+      },
+      {
+        "edge": "L14->L15",
+        "transport_dist_Ok": 0.0681,
+        "ref_coboundary_rel": 0.3081,
+        "stu_coboundary_under_ref_R": 0.3091,
+        "stu_intrinsic_coboundary": 0.3056,
+        "excess_sheaf_coboundary": 0.001
+      },
+      {
+        "edge": "L15->L16",
+        "transport_dist_Ok": 0.2544,
+        "ref_coboundary_rel": 0.2793,
+        "stu_coboundary_under_ref_R": 0.2837,
+        "stu_intrinsic_coboundary": 0.2803,
+        "excess_sheaf_coboundary": 0.0043
+      },
+      {
+        "edge": "L16->L17",
+        "transport_dist_Ok": 0.0646,
+        "ref_coboundary_rel": 0.2866,
+        "stu_coboundary_under_ref_R": 0.2837,
+        "stu_intrinsic_coboundary": 0.2808,
+        "excess_sheaf_coboundary": -0.0029
+      },
+      {
+        "edge": "L17->L18",
+        "transport_dist_Ok": 0.0689,
+        "ref_coboundary_rel": 0.2637,
+        "stu_coboundary_under_ref_R": 0.2602,
+        "stu_intrinsic_coboundary": 0.2568,
+        "excess_sheaf_coboundary": -0.0035
+      },
+      {
+        "edge": "L18->L19",
+        "transport_dist_Ok": 0.1148,
+        "ref_coboundary_rel": 0.3479,
+        "stu_coboundary_under_ref_R": 0.3481,
+        "stu_intrinsic_coboundary": 0.3446,
+        "excess_sheaf_coboundary": 0.0002
+      },
+      {
+        "edge": "L19->L20",
+        "transport_dist_Ok": 0.0862,
+        "ref_coboundary_rel": 0.2877,
+        "stu_coboundary_under_ref_R": 0.2845,
+        "stu_intrinsic_coboundary": 0.2806,
+        "excess_sheaf_coboundary": -0.0032
+      },
+      {
+        "edge": "L20->L21",
+        "transport_dist_Ok": 0.0727,
+        "ref_coboundary_rel": 0.3563,
+        "stu_coboundary_under_ref_R": 0.3504,
+        "stu_intrinsic_coboundary": 0.3482,
+        "excess_sheaf_coboundary": -0.0059
+      },
+      {
+        "edge": "L21->L22",
+        "transport_dist_Ok": 0.1333,
+        "ref_coboundary_rel": 0.4697,
+        "stu_coboundary_under_ref_R": 0.4807,
+        "stu_intrinsic_coboundary": 0.476,
+        "excess_sheaf_coboundary": 0.011
+      },
+      {
+        "edge": "L22->L23",
+        "transport_dist_Ok": 0.1061,
+        "ref_coboundary_rel": 0.4312,
+        "stu_coboundary_under_ref_R": 0.4443,
+        "stu_intrinsic_coboundary": 0.4394,
+        "excess_sheaf_coboundary": 0.013
+      }
+    ]
+  },
+  "QOFT_CayleyNeumann_PureKL_lr3e4": {
+    "proj_dim": 64,
+    "mean_transport_dist_Ok": 0.1066,
+    "late_L19_23_transport_dist_Ok": 0.0979,
+    "mean_excess_sheaf_coboundary": -0.0009,
+    "late_L19_23_excess_sheaf_coboundary": -0.0047,
+    "per_edge": [
+      {
+        "edge": "L0->L1",
+        "transport_dist_Ok": 0.0678,
+        "ref_coboundary_rel": 0.6689,
+        "stu_coboundary_under_ref_R": 0.6712,
+        "stu_intrinsic_coboundary": 0.6701,
+        "excess_sheaf_coboundary": 0.0023
+      },
+      {
+        "edge": "L1->L2",
+        "transport_dist_Ok": 0.2608,
+        "ref_coboundary_rel": 0.6268,
+        "stu_coboundary_under_ref_R": 0.6236,
+        "stu_intrinsic_coboundary": 0.6208,
+        "excess_sheaf_coboundary": -0.0032
+      },
+      {
+        "edge": "L2->L3",
+        "transport_dist_Ok": 0.0818,
+        "ref_coboundary_rel": 0.4689,
+        "stu_coboundary_under_ref_R": 0.4714,
+        "stu_intrinsic_coboundary": 0.4679,
+        "excess_sheaf_coboundary": 0.0025
+      },
+      {
+        "edge": "L3->L4",
+        "transport_dist_Ok": 0.0806,
+        "ref_coboundary_rel": 0.4081,
+        "stu_coboundary_under_ref_R": 0.4147,
+        "stu_intrinsic_coboundary": 0.4111,
+        "excess_sheaf_coboundary": 0.0066
+      },
+      {
+        "edge": "L4->L5",
+        "transport_dist_Ok": 0.0849,
+        "ref_coboundary_rel": 0.4658,
+        "stu_coboundary_under_ref_R": 0.4655,
+        "stu_intrinsic_coboundary": 0.4631,
+        "excess_sheaf_coboundary": -0.0003
+      },
+      {
+        "edge": "L5->L6",
+        "transport_dist_Ok": 0.1036,
+        "ref_coboundary_rel": 0.334,
+        "stu_coboundary_under_ref_R": 0.3372,
+        "stu_intrinsic_coboundary": 0.3324,
+        "excess_sheaf_coboundary": 0.0032
+      },
+      {
+        "edge": "L6->L7",
+        "transport_dist_Ok": 0.094,
+        "ref_coboundary_rel": 0.3309,
+        "stu_coboundary_under_ref_R": 0.3328,
+        "stu_intrinsic_coboundary": 0.3284,
+        "excess_sheaf_coboundary": 0.0019
+      },
+      {
+        "edge": "L7->L8",
+        "transport_dist_Ok": 0.2642,
+        "ref_coboundary_rel": 0.3484,
+        "stu_coboundary_under_ref_R": 0.3483,
+        "stu_intrinsic_coboundary": 0.3421,
+        "excess_sheaf_coboundary": -0.0001
+      },
+      {
+        "edge": "L8->L9",
+        "transport_dist_Ok": 0.0922,
+        "ref_coboundary_rel": 0.3383,
+        "stu_coboundary_under_ref_R": 0.3457,
+        "stu_intrinsic_coboundary": 0.3407,
+        "excess_sheaf_coboundary": 0.0074
+      },
+      {
+        "edge": "L9->L10",
+        "transport_dist_Ok": 0.1103,
+        "ref_coboundary_rel": 0.3959,
+        "stu_coboundary_under_ref_R": 0.4018,
+        "stu_intrinsic_coboundary": 0.3951,
+        "excess_sheaf_coboundary": 0.0059
+      },
+      {
+        "edge": "L10->L11",
+        "transport_dist_Ok": 0.0919,
+        "ref_coboundary_rel": 0.3777,
+        "stu_coboundary_under_ref_R": 0.3805,
+        "stu_intrinsic_coboundary": 0.374,
+        "excess_sheaf_coboundary": 0.0028
+      },
+      {
+        "edge": "L11->L12",
+        "transport_dist_Ok": 0.1154,
+        "ref_coboundary_rel": 0.4027,
+        "stu_coboundary_under_ref_R": 0.4085,
+        "stu_intrinsic_coboundary": 0.4027,
+        "excess_sheaf_coboundary": 0.0058
+      },
+      {
+        "edge": "L12->L13",
+        "transport_dist_Ok": 0.0994,
+        "ref_coboundary_rel": 0.4769,
+        "stu_coboundary_under_ref_R": 0.4786,
+        "stu_intrinsic_coboundary": 0.4759,
+        "excess_sheaf_coboundary": 0.0016
+      },
+      {
+        "edge": "L13->L14",
+        "transport_dist_Ok": 0.126,
+        "ref_coboundary_rel": 0.5589,
+        "stu_coboundary_under_ref_R": 0.5401,
+        "stu_intrinsic_coboundary": 0.536,
+        "excess_sheaf_coboundary": -0.0188
+      },
+      {
+        "edge": "L14->L15",
+        "transport_dist_Ok": 0.0686,
+        "ref_coboundary_rel": 0.3081,
+        "stu_coboundary_under_ref_R": 0.3044,
+        "stu_intrinsic_coboundary": 0.3009,
+        "excess_sheaf_coboundary": -0.0038
+      },
+      {
+        "edge": "L15->L16",
+        "transport_dist_Ok": 0.0701,
+        "ref_coboundary_rel": 0.2793,
+        "stu_coboundary_under_ref_R": 0.2797,
+        "stu_intrinsic_coboundary": 0.2765,
+        "excess_sheaf_coboundary": 0.0004
+      },
+      {
+        "edge": "L16->L17",
+        "transport_dist_Ok": 0.0657,
+        "ref_coboundary_rel": 0.2866,
+        "stu_coboundary_under_ref_R": 0.2819,
+        "stu_intrinsic_coboundary": 0.279,
+        "excess_sheaf_coboundary": -0.0047
+      },
+      {
+        "edge": "L17->L18",
+        "transport_dist_Ok": 0.0683,
+        "ref_coboundary_rel": 0.2637,
+        "stu_coboundary_under_ref_R": 0.255,
+        "stu_intrinsic_coboundary": 0.2515,
+        "excess_sheaf_coboundary": -0.0087
+      },
+      {
+        "edge": "L18->L19",
+        "transport_dist_Ok": 0.115,
+        "ref_coboundary_rel": 0.3479,
+        "stu_coboundary_under_ref_R": 0.3447,
+        "stu_intrinsic_coboundary": 0.3412,
+        "excess_sheaf_coboundary": -0.0032
+      },
+      {
+        "edge": "L19->L20",
+        "transport_dist_Ok": 0.0845,
+        "ref_coboundary_rel": 0.2877,
+        "stu_coboundary_under_ref_R": 0.2769,
+        "stu_intrinsic_coboundary": 0.2734,
+        "excess_sheaf_coboundary": -0.0108
+      },
+      {
+        "edge": "L20->L21",
+        "transport_dist_Ok": 0.0728,
+        "ref_coboundary_rel": 0.3563,
+        "stu_coboundary_under_ref_R": 0.3533,
+        "stu_intrinsic_coboundary": 0.3512,
+        "excess_sheaf_coboundary": -0.0029
+      },
+      {
+        "edge": "L21->L22",
+        "transport_dist_Ok": 0.1289,
+        "ref_coboundary_rel": 0.4697,
+        "stu_coboundary_under_ref_R": 0.4597,
+        "stu_intrinsic_coboundary": 0.4553,
+        "excess_sheaf_coboundary": -0.01
+      },
+      {
+        "edge": "L22->L23",
+        "transport_dist_Ok": 0.1054,
+        "ref_coboundary_rel": 0.4312,
+        "stu_coboundary_under_ref_R": 0.436,
+        "stu_intrinsic_coboundary": 0.4312,
+        "excess_sheaf_coboundary": 0.0048
+      }
+    ]
+  }
+}

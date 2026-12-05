@@ -1,0 +1,843 @@
+{
+  "n_passed_24": 20,
+  "n_total_24": 24,
+  "cap24_total_pct": 83.33333333333333,
+  "cap16_total_pct": 81.25,
+  "n_passed_16": 13,
+  "cap24_math_pct": 75.0,
+  "cap24_code_pct": 100.0,
+  "cap24_logic_fmt_pct": 75.0,
+  "details": [
+    {
+      "task_id": "math_1_arith",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 16,
+      "output": "37 * 24 = 888\n888 - 118 = 770"
+    },
+    {
+      "task_id": "math_2_linear",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 5,
+      "output": "x = 18"
+    },
+    {
+      "task_id": "math_3_system",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 70,
+      "output": "a + b = 25\na - b = 7\n\nAdding the two equations, we get:\n2a = 32\na = 16\n\nSubtracting the second equation from the first, we get:\n2b = 18\nb = 9\n\nTherefore, a * b = 16 * 9 = 144"
+    },
+    {
+      "task_id": "math_4_percent",
+      "category": "math",
+      "passed": false,
+      "n_tokens": 11,
+      "output": "The final price of the jacket is $144."
+    },
+    {
+      "task_id": "math_5_combo",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 49,
+      "output": "$\\binom{6}{3} = \\frac{6!}{3!(6-3)!} = \\frac{6 \\cdot 5 \\cdot 4}{3 \\cdot 2 \\cdot 1} = 20$"
+    },
+    {
+      "task_id": "code_1_palindrome",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 37,
+      "output": "def is_palindrome(s: str) -> bool:\n    s = ''.join(char for char in s if char.isalnum()).lower()\n    return s == s[::-1]"
+    },
+    {
+      "task_id": "code_2_fib",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 50,
+      "output": "def fib(n: int) -> int:\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fib(n-1) + fib(n-2)"
+    },
+    {
+      "task_id": "code_3_primes",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 85,
+      "output": "def count_primes(n: int) -> int:\n    primes = []\n    for i in range(2, n):\n        is_prime = True\n        for j in range(2, int(i**0.5) + 1):\n            if i % j == 0:\n                is_prime = False\n                break\n        if is_prime:\n            primes.append(i)\n    return len(primes)"
+    },
+    {
+      "task_id": "code_4_twosum",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 55,
+      "output": "def two_sum(nums: list[int], target: int) -> list[int]:\n    seen = {}\n    for i, num in enumerate(nums):\n        if target - num in seen:\n            return [seen[target - num], i]\n        seen[num] = i"
+    },
+    {
+      "task_id": "code_5_rle",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 102,
+      "output": "def run_length_encode(s: str) -> list[tuple[str, int]]:\n    if not s:\n        return []\n    result = []\n    current_char = s[0]\n    count = 1\n    for char in s[1:]:\n        if char == current_char:\n            count += 1\n        else:\n            result.append((current_char, count))\n            current_char = char\n            count = 1\n    result.append((current_char, count))\n    return result"
+    },
+    {
+      "task_id": "logic_1_order",
+      "category": "logic",
+      "passed": false,
+      "n_tokens": 2,
+      "output": "Bob"
+    },
+    {
+      "task_id": "logic_2_syllogism",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 32,
+      "output": "No, because the premises state that all blorps are zigs and no zigs are kels, so blorps cannot be kels."
+    },
+    {
+      "task_id": "logic_3_race",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 8,
+      "output": "You are now in second place."
+    },
+    {
+      "task_id": "fmt_1_json",
+      "category": "format",
+      "passed": true,
+      "n_tokens": 22,
+      "output": "{\n \"element\": \"Carbon\",\n \"symbol\": \"C\",\n \"atomic_number\": 6\n}"
+    },
+    {
+      "task_id": "sci_2_orthog",
+      "category": "science",
+      "passed": true,
+      "n_tokens": 28,
+      "output": "The norm of Qx is equal to the norm of x, so ||Qx||_2 = ||x||_2."
+    },
+    {
+      "task_id": "sci_3_newton",
+      "category": "science",
+      "passed": false,
+      "n_tokens": 28,
+      "output": "The conservative force F is related to the potential energy E(r) by the formula:\n\nF(r) = -dE(r)/dr"
+    },
+    {
+      "task_id": "math_6_arith_series",
+      "category": "math",
+      "passed": false,
+      "n_tokens": 13,
+      "output": "The sum of the first 10 terms is 550."
+    },
+    {
+      "task_id": "math_7_modpow",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 17,
+      "output": "3^7 = 2187\n2187 mod 10 = 7"
+    },
+    {
+      "task_id": "math_8_work_rate",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 97,
+      "output": "Let's assume the total volume of the tank is 1 unit.\n\nPipe A fills the tank in 6 hours, so its rate is 1/6 units per hour.\nPipe B fills the tank in 3 hours, so its rate is 1/3 units per hour.\n\nWhen working together, their combined rate is 1/6 + 1/3 = 1/2 units per hour.\n\nTherefore, they take 2 hours to fill the tank."
+    },
+    {
+      "task_id": "code_6_bsearch",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 92,
+      "output": "def binary_search(nums: list[int], target: int) -> int:\n    left, right = 0, len(nums) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if nums[mid] == target:\n            return mid\n        elif nums[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1"
+    },
+    {
+      "task_id": "code_7_anagram",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 38,
+      "output": "def is_anagram(a: str, b: str) -> bool:\n    return sorted(a.lower().replace(\" \", \"\")) == sorted(b.lower().replace(\" \", \"\"))"
+    },
+    {
+      "task_id": "code_8_flatten",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 47,
+      "output": "def flatten(nested: list) -> list:\n    result = []\n    for item in nested:\n        if isinstance(item, list):\n            result.extend(flatten(item))\n        else:\n            result.append(item)\n    return result"
+    },
+    {
+      "task_id": "logic_4_switches",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 26,
+      "output": "Yes, we can conclude that it did not rain. If the street is not wet, then it is not raining."
+    },
+    {
+      "task_id": "fmt_2_json_list",
+      "category": "format",
+      "passed": true,
+      "n_tokens": 29,
+      "output": "{\n  \"planet\": \"Mars\",\n  \"order_from_sun\": 4,\n  \"moons\": 2\n}"
+    }
+  ],
+  "name": "Ablation_Butterfly_24L_NoSheaf_FwdKL",
+  "stage": "v5_ablation",
+  "gpu_name": "NVIDIA L4",
+  "ppl_test": 44.39000966652996,
+  "ppl_val": 40.11199385066441,
+  "kl_test": 0.2885142951272428,
+  "kl_val": 0.2208994496613741,
+  "top1_test_pct": 72.03369140625,
+  "n_passed_24_semantic": 21,
+  "cap24_semantic_pct": 87.5,
+  "lost_vs_bf16_strict": [
+    "sci_3_newton"
+  ],
+  "gained_vs_bf16_strict": [
+    "math_2_linear"
+  ],
+  "gen_mj_per_tok": 6400.845189656809,
+  "gen_tok_per_s": 10.120819876260956,
+  "gen_mean_power_w": 64.78180122034797,
+  "peak_vram_mb": 1463.875,
+  "size_gb": 0.8271611470000001,
+  "adapter_mb": 0.909,
+  "max_ortho_err": 1.1803657571363146e-06,
+  "min_det": 0.999997079372406,
+  "sheaf_v5": {
+    "SO_64": {
+      "proj_dim": 64,
+      "mean_so_transport_dist": 0.0884,
+      "late_L19_23_so_transport_dist": 0.0865,
+      "mean_weighted_so_transport_dist": 0.0692,
+      "late_L19_23_weighted_so_transport_dist": 0.0693,
+      "mean_raw_ok_dist": 0.107,
+      "n_raw_det_mismatches": 3,
+      "mean_d_shear_O2": 0.0442,
+      "mean_excess_sheaf_coboundary": -0.0043,
+      "late_L19_23_excess_sheaf_coboundary": -0.0069,
+      "mean_holonomy_ref_O3": 0.2687,
+      "mean_holonomy_stu_O3": 0.2666,
+      "mean_holonomy_diff_O3": 0.086,
+      "per_edge": [
+        {
+          "edge": "L0->L1",
+          "so_transport_dist": 0.0677,
+          "weighted_so_transport_dist": 0.0608,
+          "raw_ok_dist": 0.0677,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0338,
+          "sigma_min_rel_ref": 0.00161,
+          "ref_coboundary_rel": 0.6687,
+          "stu_coboundary_under_ref_R": 0.679,
+          "excess_sheaf_coboundary": 0.0103
+        },
+        {
+          "edge": "L1->L2",
+          "so_transport_dist": 0.0762,
+          "weighted_so_transport_dist": 0.0574,
+          "raw_ok_dist": 0.2597,
+          "raw_det_mismatch": true,
+          "d_shear_O2": 0.0381,
+          "sigma_min_rel_ref": 0.00017,
+          "ref_coboundary_rel": 0.6264,
+          "stu_coboundary_under_ref_R": 0.6243,
+          "excess_sheaf_coboundary": -0.0021
+        },
+        {
+          "edge": "L2->L3",
+          "so_transport_dist": 0.0806,
+          "weighted_so_transport_dist": 0.0711,
+          "raw_ok_dist": 0.0806,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0403,
+          "sigma_min_rel_ref": 0.0036,
+          "ref_coboundary_rel": 0.4688,
+          "stu_coboundary_under_ref_R": 0.4618,
+          "excess_sheaf_coboundary": -0.007
+        },
+        {
+          "edge": "L3->L4",
+          "so_transport_dist": 0.0778,
+          "weighted_so_transport_dist": 0.0704,
+          "raw_ok_dist": 0.0778,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0389,
+          "sigma_min_rel_ref": 0.00411,
+          "ref_coboundary_rel": 0.4081,
+          "stu_coboundary_under_ref_R": 0.4032,
+          "excess_sheaf_coboundary": -0.0049
+        },
+        {
+          "edge": "L4->L5",
+          "so_transport_dist": 0.1155,
+          "weighted_so_transport_dist": 0.0855,
+          "raw_ok_dist": 0.0904,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0578,
+          "sigma_min_rel_ref": 0.00095,
+          "ref_coboundary_rel": 0.4665,
+          "stu_coboundary_under_ref_R": 0.4748,
+          "excess_sheaf_coboundary": 0.0083
+        },
+        {
+          "edge": "L5->L6",
+          "so_transport_dist": 0.1098,
+          "weighted_so_transport_dist": 0.0701,
+          "raw_ok_dist": 0.1098,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0549,
+          "sigma_min_rel_ref": 0.00084,
+          "ref_coboundary_rel": 0.3346,
+          "stu_coboundary_under_ref_R": 0.3195,
+          "excess_sheaf_coboundary": -0.0151
+        },
+        {
+          "edge": "L6->L7",
+          "so_transport_dist": 0.1085,
+          "weighted_so_transport_dist": 0.0727,
+          "raw_ok_dist": 0.098,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0542,
+          "sigma_min_rel_ref": 0.00081,
+          "ref_coboundary_rel": 0.3333,
+          "stu_coboundary_under_ref_R": 0.3206,
+          "excess_sheaf_coboundary": -0.0127
+        },
+        {
+          "edge": "L7->L8",
+          "so_transport_dist": 0.0995,
+          "weighted_so_transport_dist": 0.0745,
+          "raw_ok_dist": 0.2658,
+          "raw_det_mismatch": true,
+          "d_shear_O2": 0.0497,
+          "sigma_min_rel_ref": 0.00029,
+          "ref_coboundary_rel": 0.3486,
+          "stu_coboundary_under_ref_R": 0.3363,
+          "excess_sheaf_coboundary": -0.0123
+        },
+        {
+          "edge": "L8->L9",
+          "so_transport_dist": 0.0922,
+          "weighted_so_transport_dist": 0.072,
+          "raw_ok_dist": 0.0922,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0461,
+          "sigma_min_rel_ref": 0.00322,
+          "ref_coboundary_rel": 0.3373,
+          "stu_coboundary_under_ref_R": 0.3424,
+          "excess_sheaf_coboundary": 0.0051
+        },
+        {
+          "edge": "L9->L10",
+          "so_transport_dist": 0.1266,
+          "weighted_so_transport_dist": 0.1003,
+          "raw_ok_dist": 0.1266,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0633,
+          "sigma_min_rel_ref": 0.00081,
+          "ref_coboundary_rel": 0.3945,
+          "stu_coboundary_under_ref_R": 0.3965,
+          "excess_sheaf_coboundary": 0.002
+        },
+        {
+          "edge": "L10->L11",
+          "so_transport_dist": 0.1079,
+          "weighted_so_transport_dist": 0.0841,
+          "raw_ok_dist": 0.1034,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0539,
+          "sigma_min_rel_ref": 0.00097,
+          "ref_coboundary_rel": 0.3788,
+          "stu_coboundary_under_ref_R": 0.3727,
+          "excess_sheaf_coboundary": -0.0062
+        },
+        {
+          "edge": "L11->L12",
+          "so_transport_dist": 0.0917,
+          "weighted_so_transport_dist": 0.0747,
+          "raw_ok_dist": 0.0845,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0458,
+          "sigma_min_rel_ref": 0.00317,
+          "ref_coboundary_rel": 0.4053,
+          "stu_coboundary_under_ref_R": 0.4073,
+          "excess_sheaf_coboundary": 0.0021
+        },
+        {
+          "edge": "L12->L13",
+          "so_transport_dist": 0.093,
+          "weighted_so_transport_dist": 0.0801,
+          "raw_ok_dist": 0.0877,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0465,
+          "sigma_min_rel_ref": 0.00177,
+          "ref_coboundary_rel": 0.478,
+          "stu_coboundary_under_ref_R": 0.4716,
+          "excess_sheaf_coboundary": -0.0064
+        },
+        {
+          "edge": "L13->L14",
+          "so_transport_dist": 0.1115,
+          "weighted_so_transport_dist": 0.0773,
+          "raw_ok_dist": 0.1115,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0557,
+          "sigma_min_rel_ref": 0.00165,
+          "ref_coboundary_rel": 0.5589,
+          "stu_coboundary_under_ref_R": 0.5541,
+          "excess_sheaf_coboundary": -0.0048
+        },
+        {
+          "edge": "L14->L15",
+          "so_transport_dist": 0.0677,
+          "weighted_so_transport_dist": 0.0555,
+          "raw_ok_dist": 0.0677,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0338,
+          "sigma_min_rel_ref": 0.00567,
+          "ref_coboundary_rel": 0.3098,
+          "stu_coboundary_under_ref_R": 0.3026,
+          "excess_sheaf_coboundary": -0.0072
+        },
+        {
+          "edge": "L15->L16",
+          "so_transport_dist": 0.0553,
+          "weighted_so_transport_dist": 0.0455,
+          "raw_ok_dist": 0.055,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0277,
+          "sigma_min_rel_ref": 0.00101,
+          "ref_coboundary_rel": 0.2803,
+          "stu_coboundary_under_ref_R": 0.2758,
+          "excess_sheaf_coboundary": -0.0045
+        },
+        {
+          "edge": "L16->L17",
+          "so_transport_dist": 0.0537,
+          "weighted_so_transport_dist": 0.0443,
+          "raw_ok_dist": 0.0537,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0269,
+          "sigma_min_rel_ref": 0.00969,
+          "ref_coboundary_rel": 0.2863,
+          "stu_coboundary_under_ref_R": 0.2803,
+          "excess_sheaf_coboundary": -0.006
+        },
+        {
+          "edge": "L17->L18",
+          "so_transport_dist": 0.0655,
+          "weighted_so_transport_dist": 0.0515,
+          "raw_ok_dist": 0.0495,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0328,
+          "sigma_min_rel_ref": 0.00497,
+          "ref_coboundary_rel": 0.268,
+          "stu_coboundary_under_ref_R": 0.2594,
+          "excess_sheaf_coboundary": -0.0087
+        },
+        {
+          "edge": "L18->L19",
+          "so_transport_dist": 0.0856,
+          "weighted_so_transport_dist": 0.0658,
+          "raw_ok_dist": 0.0856,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0428,
+          "sigma_min_rel_ref": 0.00259,
+          "ref_coboundary_rel": 0.349,
+          "stu_coboundary_under_ref_R": 0.3469,
+          "excess_sheaf_coboundary": -0.0021
+        },
+        {
+          "edge": "L19->L20",
+          "so_transport_dist": 0.0636,
+          "weighted_so_transport_dist": 0.05,
+          "raw_ok_dist": 0.0581,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0318,
+          "sigma_min_rel_ref": 0.00605,
+          "ref_coboundary_rel": 0.2919,
+          "stu_coboundary_under_ref_R": 0.2847,
+          "excess_sheaf_coboundary": -0.0072
+        },
+        {
+          "edge": "L20->L21",
+          "so_transport_dist": 0.0627,
+          "weighted_so_transport_dist": 0.051,
+          "raw_ok_dist": 0.0627,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0314,
+          "sigma_min_rel_ref": 0.0053,
+          "ref_coboundary_rel": 0.3549,
+          "stu_coboundary_under_ref_R": 0.3455,
+          "excess_sheaf_coboundary": -0.0094
+        },
+        {
+          "edge": "L21->L22",
+          "so_transport_dist": 0.1122,
+          "weighted_so_transport_dist": 0.0842,
+          "raw_ok_dist": 0.1075,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0561,
+          "sigma_min_rel_ref": 0.00277,
+          "ref_coboundary_rel": 0.4711,
+          "stu_coboundary_under_ref_R": 0.453,
+          "excess_sheaf_coboundary": -0.018
+        },
+        {
+          "edge": "L22->L23",
+          "so_transport_dist": 0.1074,
+          "weighted_so_transport_dist": 0.0918,
+          "raw_ok_dist": 0.2665,
+          "raw_det_mismatch": true,
+          "d_shear_O2": 0.0537,
+          "sigma_min_rel_ref": 0.00102,
+          "ref_coboundary_rel": 0.4315,
+          "stu_coboundary_under_ref_R": 0.4383,
+          "excess_sheaf_coboundary": 0.0068
+        }
+      ]
+    },
+    "SO_32_conditioned": {
+      "proj_dim": 32,
+      "mean_so_transport_dist": 0.0751,
+      "late_L19_23_so_transport_dist": 0.0599,
+      "mean_weighted_so_transport_dist": 0.0571,
+      "late_L19_23_weighted_so_transport_dist": 0.0496,
+      "mean_raw_ok_dist": 0.0575,
+      "n_raw_det_mismatches": 0,
+      "mean_d_shear_O2": 0.0376,
+      "mean_excess_sheaf_coboundary": -0.0056,
+      "late_L19_23_excess_sheaf_coboundary": -0.0092,
+      "mean_holonomy_ref_O3": 0.2695,
+      "mean_holonomy_stu_O3": 0.263,
+      "mean_holonomy_diff_O3": 0.0721,
+      "per_edge": [
+        {
+          "edge": "L0->L1",
+          "so_transport_dist": 0.0706,
+          "weighted_so_transport_dist": 0.0629,
+          "raw_ok_dist": 0.0585,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0353,
+          "sigma_min_rel_ref": 0.00152,
+          "ref_coboundary_rel": 0.7486,
+          "stu_coboundary_under_ref_R": 0.7533,
+          "excess_sheaf_coboundary": 0.0047
+        },
+        {
+          "edge": "L1->L2",
+          "so_transport_dist": 0.0581,
+          "weighted_so_transport_dist": 0.0414,
+          "raw_ok_dist": 0.0581,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0291,
+          "sigma_min_rel_ref": 0.00151,
+          "ref_coboundary_rel": 0.6973,
+          "stu_coboundary_under_ref_R": 0.6892,
+          "excess_sheaf_coboundary": -0.008
+        },
+        {
+          "edge": "L2->L3",
+          "so_transport_dist": 0.0788,
+          "weighted_so_transport_dist": 0.0674,
+          "raw_ok_dist": 0.0485,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0394,
+          "sigma_min_rel_ref": 0.01467,
+          "ref_coboundary_rel": 0.4938,
+          "stu_coboundary_under_ref_R": 0.4856,
+          "excess_sheaf_coboundary": -0.0082
+        },
+        {
+          "edge": "L3->L4",
+          "so_transport_dist": 0.0649,
+          "weighted_so_transport_dist": 0.0582,
+          "raw_ok_dist": 0.0598,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0324,
+          "sigma_min_rel_ref": 0.00432,
+          "ref_coboundary_rel": 0.4591,
+          "stu_coboundary_under_ref_R": 0.4476,
+          "excess_sheaf_coboundary": -0.0114
+        },
+        {
+          "edge": "L4->L5",
+          "so_transport_dist": 0.1137,
+          "weighted_so_transport_dist": 0.0819,
+          "raw_ok_dist": 0.0636,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0568,
+          "sigma_min_rel_ref": 0.00503,
+          "ref_coboundary_rel": 0.4953,
+          "stu_coboundary_under_ref_R": 0.5013,
+          "excess_sheaf_coboundary": 0.006
+        },
+        {
+          "edge": "L5->L6",
+          "so_transport_dist": 0.0641,
+          "weighted_so_transport_dist": 0.0421,
+          "raw_ok_dist": 0.0641,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.032,
+          "sigma_min_rel_ref": 0.0057,
+          "ref_coboundary_rel": 0.311,
+          "stu_coboundary_under_ref_R": 0.2953,
+          "excess_sheaf_coboundary": -0.0157
+        },
+        {
+          "edge": "L6->L7",
+          "so_transport_dist": 0.0829,
+          "weighted_so_transport_dist": 0.0541,
+          "raw_ok_dist": 0.0728,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0414,
+          "sigma_min_rel_ref": 0.00227,
+          "ref_coboundary_rel": 0.3347,
+          "stu_coboundary_under_ref_R": 0.321,
+          "excess_sheaf_coboundary": -0.0136
+        },
+        {
+          "edge": "L7->L8",
+          "so_transport_dist": 0.0816,
+          "weighted_so_transport_dist": 0.0567,
+          "raw_ok_dist": 0.0746,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0408,
+          "sigma_min_rel_ref": 0.00068,
+          "ref_coboundary_rel": 0.3548,
+          "stu_coboundary_under_ref_R": 0.3434,
+          "excess_sheaf_coboundary": -0.0114
+        },
+        {
+          "edge": "L8->L9",
+          "so_transport_dist": 0.0648,
+          "weighted_so_transport_dist": 0.0525,
+          "raw_ok_dist": 0.0648,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0324,
+          "sigma_min_rel_ref": 0.00579,
+          "ref_coboundary_rel": 0.3381,
+          "stu_coboundary_under_ref_R": 0.3474,
+          "excess_sheaf_coboundary": 0.0093
+        },
+        {
+          "edge": "L9->L10",
+          "so_transport_dist": 0.2035,
+          "weighted_so_transport_dist": 0.133,
+          "raw_ok_dist": 0.0794,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.1018,
+          "sigma_min_rel_ref": 0.01007,
+          "ref_coboundary_rel": 0.418,
+          "stu_coboundary_under_ref_R": 0.4199,
+          "excess_sheaf_coboundary": 0.002
+        },
+        {
+          "edge": "L10->L11",
+          "so_transport_dist": 0.0572,
+          "weighted_so_transport_dist": 0.052,
+          "raw_ok_dist": 0.0572,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0286,
+          "sigma_min_rel_ref": 0.02195,
+          "ref_coboundary_rel": 0.3652,
+          "stu_coboundary_under_ref_R": 0.3599,
+          "excess_sheaf_coboundary": -0.0053
+        },
+        {
+          "edge": "L11->L12",
+          "so_transport_dist": 0.064,
+          "weighted_so_transport_dist": 0.053,
+          "raw_ok_dist": 0.064,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.032,
+          "sigma_min_rel_ref": 0.0033,
+          "ref_coboundary_rel": 0.4029,
+          "stu_coboundary_under_ref_R": 0.41,
+          "excess_sheaf_coboundary": 0.0071
+        },
+        {
+          "edge": "L12->L13",
+          "so_transport_dist": 0.0636,
+          "weighted_so_transport_dist": 0.0581,
+          "raw_ok_dist": 0.0636,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0318,
+          "sigma_min_rel_ref": 0.00252,
+          "ref_coboundary_rel": 0.4874,
+          "stu_coboundary_under_ref_R": 0.4799,
+          "excess_sheaf_coboundary": -0.0075
+        },
+        {
+          "edge": "L13->L14",
+          "so_transport_dist": 0.1556,
+          "weighted_so_transport_dist": 0.0925,
+          "raw_ok_dist": 0.0876,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0778,
+          "sigma_min_rel_ref": 0.00138,
+          "ref_coboundary_rel": 0.593,
+          "stu_coboundary_under_ref_R": 0.5899,
+          "excess_sheaf_coboundary": -0.0031
+        },
+        {
+          "edge": "L14->L15",
+          "so_transport_dist": 0.0554,
+          "weighted_so_transport_dist": 0.0439,
+          "raw_ok_dist": 0.0515,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0277,
+          "sigma_min_rel_ref": 0.0136,
+          "ref_coboundary_rel": 0.3316,
+          "stu_coboundary_under_ref_R": 0.3235,
+          "excess_sheaf_coboundary": -0.0081
+        },
+        {
+          "edge": "L15->L16",
+          "so_transport_dist": 0.07,
+          "weighted_so_transport_dist": 0.0527,
+          "raw_ok_dist": 0.0331,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.035,
+          "sigma_min_rel_ref": 0.02921,
+          "ref_coboundary_rel": 0.3043,
+          "stu_coboundary_under_ref_R": 0.2964,
+          "excess_sheaf_coboundary": -0.0079
+        },
+        {
+          "edge": "L16->L17",
+          "so_transport_dist": 0.0361,
+          "weighted_so_transport_dist": 0.0298,
+          "raw_ok_dist": 0.0361,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.018,
+          "sigma_min_rel_ref": 0.01409,
+          "ref_coboundary_rel": 0.2903,
+          "stu_coboundary_under_ref_R": 0.2828,
+          "excess_sheaf_coboundary": -0.0075
+        },
+        {
+          "edge": "L17->L18",
+          "so_transport_dist": 0.0466,
+          "weighted_so_transport_dist": 0.0375,
+          "raw_ok_dist": 0.0466,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0233,
+          "sigma_min_rel_ref": 0.00155,
+          "ref_coboundary_rel": 0.2655,
+          "stu_coboundary_under_ref_R": 0.2552,
+          "excess_sheaf_coboundary": -0.0102
+        },
+        {
+          "edge": "L18->L19",
+          "so_transport_dist": 0.0567,
+          "weighted_so_transport_dist": 0.0455,
+          "raw_ok_dist": 0.0386,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0284,
+          "sigma_min_rel_ref": 0.01591,
+          "ref_coboundary_rel": 0.3482,
+          "stu_coboundary_under_ref_R": 0.3451,
+          "excess_sheaf_coboundary": -0.0031
+        },
+        {
+          "edge": "L19->L20",
+          "so_transport_dist": 0.0497,
+          "weighted_so_transport_dist": 0.0397,
+          "raw_ok_dist": 0.0334,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0249,
+          "sigma_min_rel_ref": 0.03197,
+          "ref_coboundary_rel": 0.2974,
+          "stu_coboundary_under_ref_R": 0.2881,
+          "excess_sheaf_coboundary": -0.0092
+        },
+        {
+          "edge": "L20->L21",
+          "so_transport_dist": 0.0287,
+          "weighted_so_transport_dist": 0.0258,
+          "raw_ok_dist": 0.0287,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0143,
+          "sigma_min_rel_ref": 0.04137,
+          "ref_coboundary_rel": 0.3607,
+          "stu_coboundary_under_ref_R": 0.3511,
+          "excess_sheaf_coboundary": -0.0096
+        },
+        {
+          "edge": "L21->L22",
+          "so_transport_dist": 0.0731,
+          "weighted_so_transport_dist": 0.0555,
+          "raw_ok_dist": 0.0731,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0366,
+          "sigma_min_rel_ref": 0.00328,
+          "ref_coboundary_rel": 0.4901,
+          "stu_coboundary_under_ref_R": 0.4692,
+          "excess_sheaf_coboundary": -0.021
+        },
+        {
+          "edge": "L22->L23",
+          "so_transport_dist": 0.0879,
+          "weighted_so_transport_dist": 0.0775,
+          "raw_ok_dist": 0.0659,
+          "raw_det_mismatch": false,
+          "d_shear_O2": 0.0439,
+          "sigma_min_rel_ref": 0.01978,
+          "ref_coboundary_rel": 0.4628,
+          "stu_coboundary_under_ref_R": 0.4656,
+          "excess_sheaf_coboundary": 0.0028
+        }
+      ]
+    }
+  },
+  "extra_meta": {
+    "adapter_kind": "butterfly",
+    "optimizer_kind": "adamw",
+    "n_trainable_params": 442368,
+    "adapter_mb": 0.909,
+    "val_kl_before": 0.2583433147519827,
+    "val_ppl_before": 50.166497562874916,
+    "val_kl_best": 0.22018932458013296,
+    "max_ortho_err": 1.1803657571363146e-06,
+    "min_det": 0.999997079372406,
+    "stopped_early": "",
+    "elapsed_s": 408.49,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 0.19163763796677813,
+        "train_fwd_kl": 0.15168498567072675,
+        "train_rev_kl": 0.0,
+        "train_sheaf": 0.0,
+        "val_kl": 0.22018932458013296,
+        "val_ppl": 40.11589502565979,
+        "max_ortho_err": 1.1803657571363146e-06,
+        "min_det": 0.999997079372406,
+        "id_dev": 0.005785735168804725
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.1482321759685874,
+        "train_fwd_kl": 0.11404331255471334,
+        "train_rev_kl": 0.0,
+        "train_sheaf": 0.0,
+        "val_kl": 0.24376506730914116,
+        "val_ppl": 41.78190528808298,
+        "max_ortho_err": 1.2159230209363159e-06,
+        "min_det": 0.999996542930603,
+        "id_dev": 0.0066304334064221215
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.12200913211563602,
+        "train_fwd_kl": 0.09045092925953213,
+        "train_rev_kl": 0.0,
+        "train_sheaf": 0.0,
+        "val_kl": 0.229726972989738,
+        "val_ppl": 43.22397225687262,
+        "max_ortho_err": 1.2013297236990184e-06,
+        "min_det": 0.9999968409538269,
+        "id_dev": 0.006739878858853545
+      }
+    ]
+  }
+}

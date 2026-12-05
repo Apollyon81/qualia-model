@@ -1,0 +1,30 @@
+{
+  "name": "voltron-v5-cloud-campaign",
+  "title": "Voltron 1.1 Mini v5 cloud GPU campaign",
+  "table_id": "voltron-v5-cloud-campaign",
+  "rows": [
+    {
+      "method": "OPD_Sheaf_Butterfly_QOFT_24L",
+      "stage": "v5_qoft_butterfly",
+      "ppl_test": 45.69268294089876,
+      "ppl_val": 41.01925605810695,
+      "kl_test": 0.294608230702579,
+      "kl_val": 0.21518780943006277,
+      "top1_test_pct": 72.05810546875,
+      "n_passed_24_strict": 20,
+      "n_passed_24_semantic": 21,
+      "cap24_math_pct": 75.0,
+      "cap24_code_pct": 100.0,
+      "gen_mj_per_tok": 13477.54931157267,
+      "gen_tok_per_s": 3.3575809710295204,
+      "peak_vram_mb": 1445.875,
+      "size_gb": 0.8271611470000001,
+      "adapter_mb": 0.909,
+      "max_ortho_err": 1.1420128203099011e-06,
+      "so64_wdist": 0.0683,
+      "so32_dist": 0.0675,
+      "so32_holonomy_diff": 0.0615
+    }
+  ],
+  "timestamp": 1796433129.8788133
+}

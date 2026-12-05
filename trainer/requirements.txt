@@ -1,0 +1,10 @@
+torch>=2.4.0
+safetensors>=0.4.3
+transformers>=4.46.0
+tokenizers>=0.20.0
+huggingface_hub>=0.25.0
+tqdm>=4.66.0
+scipy>=1.13.0
+numpy>=1.26.0
+matplotlib>=3.9.0
+nvidia-ml-py>=12.560.0

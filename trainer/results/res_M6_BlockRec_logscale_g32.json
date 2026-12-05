@@ -1,0 +1,345 @@
+{
+  "n_passed_24": 16,
+  "n_total_24": 24,
+  "cap24_total_pct": 66.66666666666667,
+  "cap16_total_pct": 68.75,
+  "n_passed_16": 11,
+  "cap24_math_pct": 50.0,
+  "cap24_code_pct": 75.0,
+  "cap24_logic_fmt_pct": 75.0,
+  "details": [
+    {
+      "task_id": "math_1_arith",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 17,
+      "output": "37 * 24 - 118 = 888 - 118 = 770"
+    },
+    {
+      "task_id": "math_2_linear",
+      "category": "math",
+      "passed": false,
+      "n_tokens": 7,
+      "output": "x = 18.5"
+    },
+    {
+      "task_id": "math_3_system",
+      "category": "math",
+      "passed": false,
+      "n_tokens": 7,
+      "output": "a * b = 90"
+    },
+    {
+      "task_id": "math_4_percent",
+      "category": "math",
+      "passed": false,
+      "n_tokens": 11,
+      "output": "The final price of the jacket is $144."
+    },
+    {
+      "task_id": "math_5_combo",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 49,
+      "output": "$\\binom{6}{3} = \\frac{6!}{3!(6-3)!} = \\frac{6 \\cdot 5 \\cdot 4}{3 \\cdot 2 \\cdot 1} = 20$"
+    },
+    {
+      "task_id": "code_1_palindrome",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 34,
+      "output": "def is_palindrome(s: str) -> bool:\n    s = ''.join(filter(str.isalnum, s)).lower()\n    return s == s[::-1]"
+    },
+    {
+      "task_id": "code_2_fib",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 50,
+      "output": "def fib(n: int) -> int:\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fib(n-1) + fib(n-2)"
+    },
+    {
+      "task_id": "code_3_primes",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 85,
+      "output": "def count_primes(n: int) -> int:\n    primes = []\n    for i in range(2, n):\n        is_prime = True\n        for j in range(2, int(i**0.5) + 1):\n            if i % j == 0:\n                is_prime = False\n                break\n        if is_prime:\n            primes.append(i)\n    return len(primes)"
+    },
+    {
+      "task_id": "code_4_twosum",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 55,
+      "output": "def two_sum(nums: list[int], target: int) -> list[int]:\n    d = {}\n    for i, num in enumerate(nums):\n        if target - num in d:\n            return [d[target - num], i]\n        d[num] = i"
+    },
+    {
+      "task_id": "code_5_rle",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 103,
+      "output": "def run_length_encode(s: str) -> list[tuple[str, int]]:\n    if s == '':\n        return []\n    result = []\n    current_char = s[0]\n    count = 1\n    for char in s[1:]:\n        if char == current_char:\n            count += 1\n        else:\n            result.append((current_char, count))\n            current_char = char\n            count = 1\n    result.append((current_char, count))\n    return result"
+    },
+    {
+      "task_id": "logic_1_order",
+      "category": "logic",
+      "passed": false,
+      "n_tokens": 2,
+      "output": "Bob"
+    },
+    {
+      "task_id": "logic_2_syllogism",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 34,
+      "output": "No, because the statement \"All blorps are zigs\" and \"No zigs are kels\" implies that blorps cannot be kels."
+    },
+    {
+      "task_id": "logic_3_race",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 8,
+      "output": "You are now in second place."
+    },
+    {
+      "task_id": "fmt_1_json",
+      "category": "format",
+      "passed": true,
+      "n_tokens": 25,
+      "output": "{\n  \"element\": \"Carbon\",\n  \"symbol\": \"C\",\n  \"atomic_number\": 6\n}"
+    },
+    {
+      "task_id": "sci_2_orthog",
+      "category": "science",
+      "passed": true,
+      "n_tokens": 14,
+      "output": "||Qx||_2 = ||x||_2."
+    },
+    {
+      "task_id": "sci_3_newton",
+      "category": "science",
+      "passed": false,
+      "n_tokens": 26,
+      "output": "The conservative force F is related to the potential energy E(r) by the formula:\n\nF = -dE(r)/dr"
+    },
+    {
+      "task_id": "math_6_arith_series",
+      "category": "math",
+      "passed": false,
+      "n_tokens": 13,
+      "output": "The sum of the first 10 terms is 550."
+    },
+    {
+      "task_id": "math_7_modpow",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 17,
+      "output": "3^7 = 2187\n2187 % 10 = 7"
+    },
+    {
+      "task_id": "math_8_work_rate",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 43,
+      "output": "The combined rate of Pipe A and Pipe B is 1/6 + 1/3 = 1/2 tank per hour. Therefore, they take 2 hours to fill the tank."
+    },
+    {
+      "task_id": "code_6_bsearch",
+      "category": "code",
+      "passed": false,
+      "n_tokens": 118,
+      "output": "def binary_search(nums: list[int], target: int) -> int:\n    if len(nums) == 0:\n        return -1\n    if nums[0] == target:\n        return 0\n    if nums[-1] == target:\n        return len(nums) - 1\n    mid = len(nums) // 2\n    if nums[mid] == target:\n        return mid\n    if nums[mid] < target:\n        return binary_search(nums[mid + 1:], target)\n    else:\n        return binary_search(nums[:mid], target)"
+    },
+    {
+      "task_id": "code_7_anagram",
+      "category": "code",
+      "passed": false,
+      "n_tokens": 50,
+      "output": "def is_anagram(a: str, b: str) -> bool:\n    a = a.lower()\n    b = b.lower()\n    a = ''.join(sorted(a))\n    b = ''.join(sorted(b))\n    return a == b"
+    },
+    {
+      "task_id": "code_8_flatten",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 47,
+      "output": "def flatten(nested: list) -> list:\n    result = []\n    for item in nested:\n        if isinstance(item, list):\n            result.extend(flatten(item))\n        else:\n            result.append(item)\n    return result"
+    },
+    {
+      "task_id": "logic_4_switches",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 26,
+      "output": "Yes, we can conclude that it did not rain. If the street is not wet, then it is not raining."
+    },
+    {
+      "task_id": "fmt_2_json_list",
+      "category": "format",
+      "passed": true,
+      "n_tokens": 29,
+      "output": "{\n  \"planet\": \"Mars\",\n  \"order_from_sun\": 4,\n  \"moons\": 2\n}"
+    }
+  ],
+  "name": "M6_BlockRec_logscale_g32",
+  "qstats": {
+    "mode": "2trit",
+    "hadamard_block": 2048,
+    "group_size": 32,
+    "use_block_rec": true,
+    "quant_elapsed_s": 92.1398315000115,
+    "layers_vram_mb": 786.375,
+    "final_val_rel_rmse": 0.3162732204341712,
+    "layer_stats": [
+      {
+        "layer": 0,
+        "type": "conv",
+        "val_rel_rmse_before": 0.16375339613078826,
+        "val_rel_rmse_after": 0.16022246314479552
+      },
+      {
+        "layer": 1,
+        "type": "conv",
+        "val_rel_rmse_before": 0.216412333517111,
+        "val_rel_rmse_after": 0.214024266356056
+      },
+      {
+        "layer": 2,
+        "type": "full_attention",
+        "val_rel_rmse_before": 0.23523410684321008,
+        "val_rel_rmse_after": 0.2312213120207886
+      },
+      {
+        "layer": 3,
+        "type": "conv",
+        "val_rel_rmse_before": 0.261065044116703,
+        "val_rel_rmse_after": 0.25832448035517863
+      },
+      {
+        "layer": 4,
+        "type": "sliding_attention",
+        "val_rel_rmse_before": 0.25220701927137334,
+        "val_rel_rmse_after": 0.25055197678172964
+      },
+      {
+        "layer": 5,
+        "type": "conv",
+        "val_rel_rmse_before": 0.28109454175819626,
+        "val_rel_rmse_after": 0.278743399192668
+      },
+      {
+        "layer": 6,
+        "type": "full_attention",
+        "val_rel_rmse_before": 0.30635853280678804,
+        "val_rel_rmse_after": 0.3038519777839222
+      },
+      {
+        "layer": 7,
+        "type": "conv",
+        "val_rel_rmse_before": 0.3346967047012042,
+        "val_rel_rmse_after": 0.33238558507821464
+      },
+      {
+        "layer": 8,
+        "type": "sliding_attention",
+        "val_rel_rmse_before": 0.31890287949374246,
+        "val_rel_rmse_after": 0.3178215614819124
+      },
+      {
+        "layer": 9,
+        "type": "conv",
+        "val_rel_rmse_before": 0.3603470620412422,
+        "val_rel_rmse_after": 0.3595267478344809
+      },
+      {
+        "layer": 10,
+        "type": "full_attention",
+        "val_rel_rmse_before": 0.332925679976691,
+        "val_rel_rmse_after": 0.3302473518182898
+      },
+      {
+        "layer": 11,
+        "type": "conv",
+        "val_rel_rmse_before": 0.35337625585327326,
+        "val_rel_rmse_after": 0.35138678018317965
+      },
+      {
+        "layer": 12,
+        "type": "sliding_attention",
+        "val_rel_rmse_before": 0.2974459488925033,
+        "val_rel_rmse_after": 0.2974459488925033
+      },
+      {
+        "layer": 13,
+        "type": "conv",
+        "val_rel_rmse_before": 0.3240345400202295,
+        "val_rel_rmse_after": 0.3207187213908521
+      },
+      {
+        "layer": 14,
+        "type": "full_attention",
+        "val_rel_rmse_before": 0.34243497570027603,
+        "val_rel_rmse_after": 0.3383698318548206
+      },
+      {
+        "layer": 15,
+        "type": "conv",
+        "val_rel_rmse_before": 0.3430342624854052,
+        "val_rel_rmse_after": 0.3428583741675002
+      },
+      {
+        "layer": 16,
+        "type": "sliding_attention",
+        "val_rel_rmse_before": 0.31258428257502746,
+        "val_rel_rmse_after": 0.31193888581619256
+      },
+      {
+        "layer": 17,
+        "type": "conv",
+        "val_rel_rmse_before": 0.3379730104785124,
+        "val_rel_rmse_after": 0.33794694050844903
+      },
+      {
+        "layer": 18,
+        "type": "full_attention",
+        "val_rel_rmse_before": 0.3061182150809429,
+        "val_rel_rmse_after": 0.3059172726637332
+      },
+      {
+        "layer": 19,
+        "type": "conv",
+        "val_rel_rmse_before": 0.30931757383124775,
+        "val_rel_rmse_after": 0.30893187945242717
+      },
+      {
+        "layer": 20,
+        "type": "sliding_attention",
+        "val_rel_rmse_before": 0.3036784642277187,
+        "val_rel_rmse_after": 0.3033370379504124
+      },
+      {
+        "layer": 21,
+        "type": "conv",
+        "val_rel_rmse_before": 0.32963279702187237,
+        "val_rel_rmse_after": 0.3295499959925998
+      },
+      {
+        "layer": 22,
+        "type": "full_attention",
+        "val_rel_rmse_before": 0.34534726483656153,
+        "val_rel_rmse_after": 0.3437380084229065
+      },
+      {
+        "layer": 23,
+        "type": "conv",
+        "val_rel_rmse_before": 0.31755154410601455,
+        "val_rel_rmse_after": 0.3162732204341712
+      }
+    ]
+  },
+  "ppl_test": 56.42629374249846,
+  "ppl_val": 48.08015356153395,
+  "kl_test": 0.25719815492630005,
+  "kl_val": 0.24034772254526615,
+  "top1_test_pct": 73.69384765625,
+  "gen_mj_per_tok": 7454.42279140594,
+  "gen_tok_per_s": 6.603357665742085,
+  "peak_vram_mb": 1441.9404296875,
+  "size_gb": 0.826260431
+}

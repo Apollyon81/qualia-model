@@ -1,0 +1,508 @@
+{
+  "qstats": {
+    "name": "M3b_rot_phi_gptq_asym_g128",
+    "quant_elapsed_s": 399.02018910000015,
+    "layers_vram_mb": 394.61083984375,
+    "effective_bpw_layers": 2.2569960533226463,
+    "quantized_weights_count": 1465909248,
+    "mean_layer_rel_rmse": 0.6567433093501807,
+    "final_layer_rel_rmse": 0.7332494585269621,
+    "layer_stats": [
+      {
+        "layer": 0,
+        "type": "conv",
+        "layer_rel_rmse": 0.32046491300112095,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.1745631843805313,
+          "conv.out_proj": 0.08859352767467499,
+          "feed_forward.w1": 0.18312475085258484,
+          "feed_forward.w3": 0.2548068165779114,
+          "feed_forward.w2": 0.06250397861003876
+        }
+      },
+      {
+        "layer": 1,
+        "type": "conv",
+        "layer_rel_rmse": 0.42940560360381586,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.16148169338703156,
+          "conv.out_proj": 0.10411049425601959,
+          "feed_forward.w1": 0.1719253659248352,
+          "feed_forward.w3": 0.29329460859298706,
+          "feed_forward.w2": 0.0764867290854454
+        }
+      },
+      {
+        "layer": 2,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.48186264582253474,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.15995223820209503,
+          "self_attn.k_proj": 0.15765024721622467,
+          "self_attn.v_proj": 0.24552306532859802,
+          "self_attn.o_proj": 0.1589403748512268,
+          "feed_forward.w1": 0.13974659144878387,
+          "feed_forward.w3": 0.294973760843277,
+          "feed_forward.w2": 0.11296842992305756
+        }
+      },
+      {
+        "layer": 3,
+        "type": "conv",
+        "layer_rel_rmse": 0.5368513576264922,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.15245582163333893,
+          "conv.out_proj": 0.11003657430410385,
+          "feed_forward.w1": 0.1844446212053299,
+          "feed_forward.w3": 0.2790658473968506,
+          "feed_forward.w2": 0.11758594214916229
+        }
+      },
+      {
+        "layer": 4,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.5397485551964245,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.1731242686510086,
+          "self_attn.k_proj": 0.16710315644741058,
+          "self_attn.v_proj": 0.24016925692558289,
+          "self_attn.o_proj": 0.1684754192829132,
+          "feed_forward.w1": 0.15276390314102173,
+          "feed_forward.w3": 0.27295002341270447,
+          "feed_forward.w2": 0.10487528890371323
+        }
+      },
+      {
+        "layer": 5,
+        "type": "conv",
+        "layer_rel_rmse": 0.5913873156589785,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.1326133757829666,
+          "conv.out_proj": 0.08777373284101486,
+          "feed_forward.w1": 0.17295631766319275,
+          "feed_forward.w3": 0.25592029094696045,
+          "feed_forward.w2": 0.09212789684534073
+        }
+      },
+      {
+        "layer": 6,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.6634465436898888,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.15032406151294708,
+          "self_attn.k_proj": 0.15524795651435852,
+          "self_attn.v_proj": 0.20332907140254974,
+          "self_attn.o_proj": 0.19371917843818665,
+          "feed_forward.w1": 0.18033558130264282,
+          "feed_forward.w3": 0.25410792231559753,
+          "feed_forward.w2": 0.11199630051851273
+        }
+      },
+      {
+        "layer": 7,
+        "type": "conv",
+        "layer_rel_rmse": 0.6944811034678612,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.14620496332645416,
+          "conv.out_proj": 0.08049723505973816,
+          "feed_forward.w1": 0.19448156654834747,
+          "feed_forward.w3": 0.25522416830062866,
+          "feed_forward.w2": 0.10828720778226852
+        }
+      },
+      {
+        "layer": 8,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.6596026681113878,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.1678553968667984,
+          "self_attn.k_proj": 0.15151047706604004,
+          "self_attn.v_proj": 0.2217852622270584,
+          "self_attn.o_proj": 0.13947224617004395,
+          "feed_forward.w1": 0.17457905411720276,
+          "feed_forward.w3": 0.2521277368068695,
+          "feed_forward.w2": 0.10049937665462494
+        }
+      },
+      {
+        "layer": 9,
+        "type": "conv",
+        "layer_rel_rmse": 0.7172708256947571,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.13539719581604004,
+          "conv.out_proj": 0.08398614078760147,
+          "feed_forward.w1": 0.17495256662368774,
+          "feed_forward.w3": 0.22421608865261078,
+          "feed_forward.w2": 0.10065633803606033
+        }
+      },
+      {
+        "layer": 10,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.7140677770907708,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.14205853641033173,
+          "self_attn.k_proj": 0.1500353068113327,
+          "self_attn.v_proj": 0.1878434419631958,
+          "self_attn.o_proj": 0.1664893925189972,
+          "feed_forward.w1": 0.147003173828125,
+          "feed_forward.w3": 0.22282476723194122,
+          "feed_forward.w2": 0.1101035475730896
+        }
+      },
+      {
+        "layer": 11,
+        "type": "conv",
+        "layer_rel_rmse": 0.7621414426651816,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.1313689947128296,
+          "conv.out_proj": 0.09504570066928864,
+          "feed_forward.w1": 0.15559399127960205,
+          "feed_forward.w3": 0.21985018253326416,
+          "feed_forward.w2": 0.10670065879821777
+        }
+      },
+      {
+        "layer": 12,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.6448396164246962,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.15498308837413788,
+          "self_attn.k_proj": 0.14904870092868805,
+          "self_attn.v_proj": 0.2234329879283905,
+          "self_attn.o_proj": 0.13009192049503326,
+          "feed_forward.w1": 0.1369631141424179,
+          "feed_forward.w3": 0.2263452410697937,
+          "feed_forward.w2": 0.0975477397441864
+        }
+      },
+      {
+        "layer": 13,
+        "type": "conv",
+        "layer_rel_rmse": 0.7182069069858251,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.11513503640890121,
+          "conv.out_proj": 0.08285368978977203,
+          "feed_forward.w1": 0.1392330378293991,
+          "feed_forward.w3": 0.20790809392929077,
+          "feed_forward.w2": 0.10186482965946198
+        }
+      },
+      {
+        "layer": 14,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.7539042760606341,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.144566610455513,
+          "self_attn.k_proj": 0.13757716119289398,
+          "self_attn.v_proj": 0.2231435328722,
+          "self_attn.o_proj": 0.17893356084823608,
+          "feed_forward.w1": 0.1336795538663864,
+          "feed_forward.w3": 0.2122248262166977,
+          "feed_forward.w2": 0.11647721379995346
+        }
+      },
+      {
+        "layer": 15,
+        "type": "conv",
+        "layer_rel_rmse": 0.7671166397961309,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.15442048013210297,
+          "conv.out_proj": 0.12759056687355042,
+          "feed_forward.w1": 0.16653966903686523,
+          "feed_forward.w3": 0.2592965066432953,
+          "feed_forward.w2": 0.10240435600280762
+        }
+      },
+      {
+        "layer": 16,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.7045762056563847,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.17832204699516296,
+          "self_attn.k_proj": 0.15162761509418488,
+          "self_attn.v_proj": 0.23028679192066193,
+          "self_attn.o_proj": 0.12470181286334991,
+          "feed_forward.w1": 0.19876128435134888,
+          "feed_forward.w3": 0.2590058147907257,
+          "feed_forward.w2": 0.0870099887251854
+        }
+      },
+      {
+        "layer": 17,
+        "type": "conv",
+        "layer_rel_rmse": 0.7504296895080053,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.16635943949222565,
+          "conv.out_proj": 0.09216336160898209,
+          "feed_forward.w1": 0.20843614637851715,
+          "feed_forward.w3": 0.2619335651397705,
+          "feed_forward.w2": 0.07480286806821823
+        }
+      },
+      {
+        "layer": 18,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.6891827246762401,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.19184257090091705,
+          "self_attn.k_proj": 0.14971669018268585,
+          "self_attn.v_proj": 0.13845278322696686,
+          "self_attn.o_proj": 0.04047670215368271,
+          "feed_forward.w1": 0.19494637846946716,
+          "feed_forward.w3": 0.25615575909614563,
+          "feed_forward.w2": 0.07457894086837769
+        }
+      },
+      {
+        "layer": 19,
+        "type": "conv",
+        "layer_rel_rmse": 0.6945716988303597,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.13701583445072174,
+          "conv.out_proj": 0.08328152447938919,
+          "feed_forward.w1": 0.18279847502708435,
+          "feed_forward.w3": 0.24095246195793152,
+          "feed_forward.w2": 0.08027470856904984
+        }
+      },
+      {
+        "layer": 20,
+        "type": "sliding_attention",
+        "layer_rel_rmse": 0.6828794778320549,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.16523580253124237,
+          "self_attn.k_proj": 0.12390979379415512,
+          "self_attn.v_proj": 0.14683681726455688,
+          "self_attn.o_proj": 0.10854014754295349,
+          "feed_forward.w1": 0.2023346871137619,
+          "feed_forward.w3": 0.2329808920621872,
+          "feed_forward.w2": 0.07267598062753677
+        }
+      },
+      {
+        "layer": 21,
+        "type": "conv",
+        "layer_rel_rmse": 0.7231168990747062,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.13855154812335968,
+          "conv.out_proj": 0.0750100165605545,
+          "feed_forward.w1": 0.19843704998493195,
+          "feed_forward.w3": 0.2321375608444214,
+          "feed_forward.w2": 0.05734777823090553
+        }
+      },
+      {
+        "layer": 22,
+        "type": "full_attention",
+        "layer_rel_rmse": 0.7890350794031232,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "self_attn.q_proj": 0.11291711032390594,
+          "self_attn.k_proj": 0.10013897716999054,
+          "self_attn.v_proj": 0.15819956362247467,
+          "self_attn.o_proj": 0.24526752531528473,
+          "feed_forward.w1": 0.16531692445278168,
+          "feed_forward.w3": 0.1889616847038269,
+          "feed_forward.w2": 0.09290493279695511
+        }
+      },
+      {
+        "layer": 23,
+        "type": "conv",
+        "layer_rel_rmse": 0.7332494585269621,
+        "refine_before": null,
+        "refine_after": null,
+        "sub_errs": {
+          "conv.in_proj": 0.10941200703382492,
+          "conv.out_proj": 0.10882005840539932,
+          "feed_forward.w1": 0.14584264159202576,
+          "feed_forward.w3": 0.15868209302425385,
+          "feed_forward.w2": 0.08103712648153305
+        }
+      }
+    ]
+  },
+  "ppl": {
+    "nll": 6.3557166903626685,
+    "ppl": 575.7748451053739,
+    "kl_vs_bf16": 2.4805292151868343,
+    "top1_agree_pct": 28.40576171875
+  },
+  "prefill_s": 6.032754099999693,
+  "prefill_j": 340.14259704719404,
+  "capabilities": {
+    "cap_total_pct": 25.0,
+    "cap_math_pct": 20.0,
+    "cap_code_pct": 0.0,
+    "cap_logic_fmt_pct": 50.0,
+    "n_passed": 4,
+    "n_total": 16,
+    "total_gen_tokens": 513,
+    "gen_elapsed_s": 64.09144950000018,
+    "gen_tok_per_s": 8.00418782851835,
+    "gen_energy_j": 3216.538738303035,
+    "gen_mj_per_tok": 6270.056020083889,
+    "gen_mean_power_w": 50.18670608008368,
+    "peak_vram_mb": 1059.87109375,
+    "details": [
+      {
+        "task_id": "math_1_arith",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "37 * 24 - 118 = 37 * 24 - 118 = 37 * 24 - 118 = 37 * 24 - 118 = 37 * 24 - 118 = 37 *"
+      },
+      {
+        "task_id": "math_2_linear",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "We can solve the equation by rearranging the equation:\n\n5x - 14 = 3x + 22\n\nWe can rearrange the equation:\n\n5x - 14 = 3x + 22\n\nWe can rearrange the equation:"
+      },
+      {
+        "task_id": "math_3_system",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 17,
+        "output": "The value of a * b is 25 - 7 = 22."
+      },
+      {
+        "task_id": "math_4_percent",
+        "category": "math",
+        "passed": true,
+        "n_tokens": 48,
+        "output": "The price increases by 25% and decreases by 20% means the price is $120 \u00d7 1.25 \u00d7 20% = $120 \u00d7 0.25 \u00d7 20% = $120 \u00d7 0.25"
+      },
+      {
+        "task_id": "math_5_combo",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 17,
+        "output": "The number of distinct subsets of a set of 6 elements is 3."
+      },
+      {
+        "task_id": "code_1_palindrome",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 18,
+        "output": "def is_palindrome(s: str) -> bool:\n    return True\n    return True"
+      },
+      {
+        "task_id": "code_2_fib",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "def fib(n: int) -> int:\n    if n == 0:\n        return 0\n    if n == 1:\n        return 1\n    if n == 6:\n        return 8\n    return"
+      },
+      {
+        "task_id": "code_3_primes",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 39,
+        "output": "def count_primes(n: int) -> int:\n    count = 0\n    for i in range(n):\n        if i > n:\n            count += i\n    return count"
+      },
+      {
+        "task_id": "code_4_twosum",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 38,
+        "output": "def two_sum(nums: list[int], target: int):\n    for i in nums:\n        for j in nums:\n            if i + j == target:\n            return i, j"
+      },
+      {
+        "task_id": "code_5_rle",
+        "category": "code",
+        "passed": false,
+        "n_tokens": 38,
+        "output": "def run_length_encode(s: str) -> list[tuple[str, int]:\n    return [('a', 3), ('b', 2), ('c', 1)]"
+      },
+      {
+        "task_id": "logic_1_order",
+        "category": "logic",
+        "passed": true,
+        "n_tokens": 9,
+        "output": "The shortest among the three is Charlie."
+      },
+      {
+        "task_id": "logic_2_syllogism",
+        "category": "logic",
+        "passed": true,
+        "n_tokens": 27,
+        "output": "Yes, blorps are zigs. No zigs are kels. Therefore, can any blorp be a kel?"
+      },
+      {
+        "task_id": "logic_3_race",
+        "category": "logic",
+        "passed": true,
+        "n_tokens": 14,
+        "output": "The person in second place is the person who currently second place."
+      },
+      {
+        "task_id": "fmt_1_json",
+        "category": "format",
+        "passed": false,
+        "n_tokens": 20,
+        "output": "{\n{\nelement: \"carbon\",\nsymbol: \"carbon\",\natomic_number: 0\n}"
+      },
+      {
+        "task_id": "sci_2_orthog",
+        "category": "science",
+        "passed": false,
+        "n_tokens": 36,
+        "output": "Q is a real orthogonal matrix (Q^T Q = I) and x is a vector in R^n. The answer is Qx||2 = Qx||2."
+      },
+      {
+        "task_id": "sci_3_newton",
+        "category": "science",
+        "passed": false,
+        "n_tokens": 48,
+        "output": "The formula is F = E(r) - E(r) = E(r) - E(r) = E(r) - E(r) = E(r) - E(r) = E(r) - E(r) = E(r)"
+      }
+    ]
+  }
+}

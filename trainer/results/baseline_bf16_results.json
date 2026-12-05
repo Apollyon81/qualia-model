@@ -1,0 +1,141 @@
+{
+  "gate_c1a_r2_max_diff": 1.7881393432617188e-06,
+  "ppl": {
+    "nll": 3.9505633036295573,
+    "ppl": 51.96463045685033,
+    "kl_vs_bf16": 0.0,
+    "top1_agree_pct": 100.0
+  },
+  "prefill_s": 0.0,
+  "prefill_j": 0.0,
+  "layers_vram_mb": 2797.42333984375,
+  "capabilities": {
+    "cap_total_pct": 81.25,
+    "cap_math_pct": 60.0,
+    "cap_code_pct": 100.0,
+    "cap_logic_fmt_pct": 83.33333333333333,
+    "n_passed": 13,
+    "n_total": 16,
+    "total_gen_tokens": 567,
+    "gen_elapsed_s": 300.49966630000006,
+    "gen_tok_per_s": 1.8868573365866659,
+    "gen_energy_j": 9697.399629487642,
+    "gen_mj_per_tok": 17102.99758287062,
+    "gen_mean_power_w": 32.27091646686344,
+    "peak_vram_mb": 1775.642578125,
+    "details": [
+      {
+        "task_id": "math_1_arith",
+        "category": "math",
+        "passed": true,
+        "n_tokens": 16,
+        "output": "37 * 24 = 888\n888 - 118 = 770"
+      },
+      {
+        "task_id": "math_2_linear",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 5,
+        "output": "x = 36"
+      },
+      {
+        "task_id": "math_3_system",
+        "category": "math",
+        "passed": true,
+        "n_tokens": 77,
+        "output": "a + b = 25\na - b = 7\n\nAdding the two equations, we get:\n2a = 32\na = 16\n\nSubstituting the value of a in the first equation, we get:\n16 + b = 25\nb = 9\n\nTherefore, the value of a * b is 16 * 9 = 144."
+      },
+      {
+        "task_id": "math_4_percent",
+        "category": "math",
+        "passed": false,
+        "n_tokens": 11,
+        "output": "The final price of the jacket is $144."
+      },
+      {
+        "task_id": "math_5_combo",
+        "category": "math",
+        "passed": true,
+        "n_tokens": 49,
+        "output": "$\\binom{6}{3} = \\frac{6!}{3!(6-3)!} = \\frac{6 \\cdot 5 \\cdot 4}{3 \\cdot 2 \\cdot 1} = 20$"
+      },
+      {
+        "task_id": "code_1_palindrome",
+        "category": "code",
+        "passed": true,
+        "n_tokens": 37,
+        "output": "def is_palindrome(s: str) -> bool:\n    s = ''.join(char.lower() for char in s if char.isalnum())\n    return s == s[::-1]"
+      },
+      {
+        "task_id": "code_2_fib",
+        "category": "code",
+        "passed": true,
+        "n_tokens": 50,
+        "output": "def fib(n: int) -> int:\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fib(n-1) + fib(n-2)"
+      },
+      {
+        "task_id": "code_3_primes",
+        "category": "code",
+        "passed": true,
+        "n_tokens": 86,
+        "output": "def count_primes(n: int) -> int:\n    primes = []\n    for i in range(2, n):\n        is_prime = True\n        for j in range(2, int(i ** 0.5) + 1):\n            if i % j == 0:\n                is_prime = False\n                break\n        if is_prime:\n            primes.append(i)\n    return len(primes)"
+      },
+      {
+        "task_id": "code_4_twosum",
+        "category": "code",
+        "passed": true,
+        "n_tokens": 55,
+        "output": "def two_sum(nums: list[int], target: int) -> list[int]:\n    seen = {}\n    for i, num in enumerate(nums):\n        if target - num in seen:\n            return [seen[target - num], i]\n        seen[num] = i"
+      },
+      {
+        "task_id": "code_5_rle",
+        "category": "code",
+        "passed": true,
+        "n_tokens": 99,
+        "output": "def run_length_encode(s: str) -> list[tuple[str, int]]:\n    if not s:\n        return []\n    result = []\n    count = 1\n    for i in range(1, len(s)):\n        if s[i] == s[i - 1]:\n            count += 1\n        else:\n            result.append((s[i - 1], count))\n            count = 1\n    result.append((s[-1], count))\n    return result"
+      },
+      {
+        "task_id": "logic_1_order",
+        "category": "logic",
+        "passed": false,
+        "n_tokens": 2,
+        "output": "Bob"
+      },
+      {
+        "task_id": "logic_2_syllogism",
+        "category": "logic",
+        "passed": true,
+        "n_tokens": 28,
+        "output": "No. All blorps are zigs, and no zigs are kels, so a blorp cannot be a kel."
+      },
+      {
+        "task_id": "logic_3_race",
+        "category": "logic",
+        "passed": true,
+        "n_tokens": 7,
+        "output": "You are in second place."
+      },
+      {
+        "task_id": "fmt_1_json",
+        "category": "format",
+        "passed": true,
+        "n_tokens": 25,
+        "output": "{\n  \"element\": \"Carbon\",\n  \"symbol\": \"C\",\n  \"atomic_number\": 6\n}"
+      },
+      {
+        "task_id": "sci_2_orthog",
+        "category": "science",
+        "passed": true,
+        "n_tokens": 13,
+        "output": "||Qx||_2 = ||x||_2"
+      },
+      {
+        "task_id": "sci_3_newton",
+        "category": "science",
+        "passed": true,
+        "n_tokens": 7,
+        "output": "F = -dE/dr"
+      }
+    ]
+  }
+}

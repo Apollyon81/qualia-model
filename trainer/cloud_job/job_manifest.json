@@ -1,0 +1,121 @@
+{
+  "job_name": "voltron-1.1-mini-m6-onpolicy-purekl-cayley-hestia-pilot",
+  "base_checkpoint": "artifacts/voltron_m6_g32_packed.pt",
+  "entrypoint": "cloud_job/run_cloud_onpolicy_geometric_qat.py",
+  "hard_budget_cap_credits": 25.0,
+  "recommended_pilot_budget_credits": 5.0,
+  "estimated_workspace_storage_gb": {
+    "upload_bundle_gb": 0.877,
+    "hf_bf16_teacher_download_gb": 3.98,
+    "outputs_and_rollout_cache_gb": 1.15,
+    "total_peak_disk_gb": 6.01,
+    "pro_plan_included_storage_gb": 100,
+    "free_plan_included_storage_gb": 10
+  },
+  "recommended_command": "python cloud_job/run_cloud_onpolicy_geometric_qat.py --max_budget_usd 5.0 --gpu_hourly_rate_usd <PORTAL_GPU_RATE> --storage_budget_usd 0.50 --max_wall_minutes 90 --n_rollouts 40 --n_wiki 40",
+  "post_run_checklist": [
+    "Verify cloud_job/cloud_job_report.json and artifacts/voltron_cloud_onpolicy_cayley_hestia_packed.pt",
+    "Check gate_passed_ppl_le_55_and_24task_ge_20 == true (target PPL <= 55 and 24-task >= 20/24)",
+    "Stop/terminate the Qualia Cloud GPU instance immediately after downloading artifacts",
+    "Record Cloud Job ID, credits consumed, and remaining balance from Settings -> My usage"
+  ],
+  "total_upload_mb": 877.43,
+  "files": [
+    {
+      "path": "artifacts/voltron_m6_g32_packed.pt",
+      "bytes": 826252147,
+      "mb": 826.252,
+      "sha256": "673093ac5be5777b7553c59ce0ad14426fcceee02eb10ad5e0e648add7cccb8a"
+    },
+    {
+      "path": "artifacts/tokens_calib_v2_expanded.pt",
+      "bytes": 624954,
+      "mb": 0.625,
+      "sha256": "c084188a604627b10c3bd7b3fda48e4748a55da5d38ae07c3959bf050d33ef3d"
+    },
+    {
+      "path": "artifacts/bf16_val_hfinal.pt",
+      "bytes": 16778849,
+      "mb": 16.779,
+      "sha256": "182b175dbbb8347d7071cb52a9a0bd576b2e992bd9aa83a7acbea2d1279b215a"
+    },
+    {
+      "path": "artifacts/bf16_eval_hfinal.pt",
+      "bytes": 33556072,
+      "mb": 33.556,
+      "sha256": "eb5f1bbc844385d4ad075ee20f9a2760a83b7f882898ac73f817250902c944ae"
+    },
+    {
+      "path": "artifacts/baseline_bf16_24tasks.json",
+      "bytes": 6665,
+      "mb": 0.007,
+      "sha256": "db07c5837a2afd6a1fc6a184bea4d2b00e5ae06dd80bc12ed506ef572786a718"
+    },
+    {
+      "path": "src/voltron_model.py",
+      "bytes": 20738,
+      "mb": 0.021,
+      "sha256": "296e6a7ce451f290ff0f73b65cb00176d3232b0197a84d62aea519e8016e9849"
+    },
+    {
+      "path": "src/rotations_ternary.py",
+      "bytes": 28066,
+      "mb": 0.028,
+      "sha256": "1f30821fac20e16909b16989a675bdc5ca10b58838fe28d62c855d7fb575c5ee"
+    },
+    {
+      "path": "src/balanced_ternary_2trit.py",
+      "bytes": 9741,
+      "mb": 0.01,
+      "sha256": "4f154bb16e6e02c189850241b55023c74659a33bccc0d34a5e61737f23ab9ef3"
+    },
+    {
+      "path": "src/sota_ternarization.py",
+      "bytes": 29052,
+      "mb": 0.029,
+      "sha256": "04c2f84d51c0a244ace35fe980147840ab4137dba1a65edd0f6ccbbfc4d32b6f"
+    },
+    {
+      "path": "src/voltron_geometric_qat.py",
+      "bytes": 9805,
+      "mb": 0.01,
+      "sha256": "3cc68a204d5a9e312468bc28d1e718bd47cb9c2cd5af27d11c91274574e309ce"
+    },
+    {
+      "path": "src/voltron_eval_engine.py",
+      "bytes": 11809,
+      "mb": 0.012,
+      "sha256": "5d2a424849fd05828660859c1ce7c475c8410fcf0280f50e3c08694edcc84f02"
+    },
+    {
+      "path": "src/eval_suite.py",
+      "bytes": 24009,
+      "mb": 0.024,
+      "sha256": "86cedcbdd04acd4ffea75fd2eea788076d547dc3e20dbec1f7a5f973477d81d4"
+    },
+    {
+      "path": "scripts/run_voltron_geometric_qat.py",
+      "bytes": 32724,
+      "mb": 0.033,
+      "sha256": "f7a9ca8f9c49b2828ac83b0eda3ed82748fe12102bf01cb05071e46b6bcad3f1"
+    },
+    {
+      "path": "cloud_job/run_cloud_onpolicy_geometric_qat.py",
+      "bytes": 39130,
+      "mb": 0.039,
+      "sha256": "fb2181411ecdc8d7991d808321bbefbeeaafe0be59999c168d4ee91f2dc7e025"
+    },
+    {
+      "path": "cloud_job/cloud_access_audit.json",
+      "bytes": 2358,
+      "mb": 0.002,
+      "sha256": "0c4c523b519cfbc0a9033fae5fd236f6c02e8b1810c4d1202833624dd960ce4e"
+    },
+    {
+      "path": "cloud_job/smoke_report.json",
+      "bytes": 1496,
+      "mb": 0.001,
+      "sha256": "c00620788c750ef246b3ec03cebfd5d476bf5cd0eb02a1f50cfd4c2cbec7cf05"
+    }
+  ]
+}

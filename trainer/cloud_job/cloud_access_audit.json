@@ -1,0 +1,94 @@
+{
+  "audit_purpose": "Verify Qualia Cloud workspace artifacts trained on rented GPU and prepare verified local replacement in qualia-model/model/.",
+  "audit_updated_utc": "2026-12-04T02:55:00Z",
+  "runtime_environment": "Local Windows Qualia Desktop (1x RTX 3050 Laptop 4 GB VRAM, 16 CPUs, 15.6 GB RAM).",
+  "qualia_cloud_workspace_verified": {
+    "authenticated": true,
+    "workspace_name": "Voltron v5 GPU optimization",
+    "workspace_url": "https://app.quadrillion.ai/w/workspace-c2b734da-035d-46fd-b9e9-b5db439f3337",
+    "gpu_used": "NVIDIA L4 (24 GB VRAM), ~68 min total GPU time (~$1.06 of 25 credits)",
+    "cloud_artifacts_located_in_qualia_model_model": [
+      {
+        "filename": "voltron_v5_opd_sheaf_butterfly_qoft_24l.pt",
+        "size_mb": 0.89,
+        "role": "v5 Pareto champion adapter on frozen M6 (24L Givens Butterfly QOFT + active sheaf coboundary + OPD + Triton)",
+        "reported_l4_metrics": {
+          "test_ppl": 45.76,
+          "val_kl": 0.2151,
+          "test_kl": 0.2944,
+          "top1_pct": 72.0,
+          "tasks_24_strict": "20/24",
+          "tasks_24_semantic": "21/24",
+          "python_tasks": "8/8",
+          "triton_tok_per_s": 14.75,
+          "triton_mj_per_tok": 3539
+        }
+      },
+      {
+        "filename": "voltron_v5_opd_sheaf_qoft_stiefel_muon_24l_tuned.pt",
+        "size_mb": 18.9,
+        "role": "v5 probabilistic fidelity champion adapter on frozen M6 (24L Stiefel-Muon FP64 / Skewon)",
+        "reported_l4_metrics": {
+          "test_ppl": 52.83,
+          "val_kl": 0.2282,
+          "test_kl": 0.2651,
+          "top1_pct": 72.9,
+          "tasks_24_strict": "20/24",
+          "tasks_24_semantic": "21/24",
+          "python_tasks": "8/8"
+        }
+      },
+      {
+        "filename": "voltron_v5_opd_sheaf_cayley_hestia_packed.pt",
+        "size_mb": 826.0,
+        "role": "v5 standalone QAT packed checkpoint without adapter (OPD + Sheaf + Cayley + HESTIA + Tequila)",
+        "reported_l4_metrics": {
+          "test_ppl": 50.78,
+          "val_kl": 0.2376,
+          "test_kl": 0.2682,
+          "top1_pct": 72.0,
+          "tasks_24_strict": "19/24",
+          "python_tasks": "7/8"
+        }
+      }
+    ],
+    "cloud_code_and_docs_located": [
+      "qualia-model/docs/plano-geometrico-revisado.md (v5)",
+      "qualia-model/README.md (v5)",
+      "qualia-model/trainer/src/voltron_v5_geometric.py",
+      "qualia-model/trainer/src/triton_2trit_gemv.py",
+      "qualia-model/trainer/scripts/run_cloud_v5_opd_sheaf_qoft.py",
+      "qualia-model/trainer/scripts/bench_triton_2trit_l4.py",
+      "qualia-model/trainer/scripts/plot_voltron_v5_campaign.py",
+      "qualia-model/voltron_v5_cloud_gpu.ipynb",
+      "qualia-model/figures/voltron_v5_cloud_pareto.png",
+      "qualia-model/figures/voltron_v5_sheaf_transport_audit.png"
+    ]
+  },
+  "local_recursive_scan": {
+    "directories_scanned": [
+      "C:\\Users\\Taiwue\\Documents\\IA-geometric (incl. ZIP archives)",
+      "C:\\Users\\Taiwue\\Downloads (incl. ZIP archives)",
+      "C:\\Users\\Taiwue\\Documents (incl. ZIP archives)",
+      "C:\\Users\\Taiwue\\OneDrive",
+      "C:\\Users\\Taiwue\\OneDrive\\Documentos",
+      "C:\\Users\\Taiwue\\AppData\\Roaming\\Qualia"
+    ],
+    "cloud_v5_files_found_locally": 0,
+    "local_models_preserved_intact": true
+  },
+  "sync_blocker": {
+    "code": "COMPACT_BROWSER_VIEWPORT_NO_DOWNLOAD_MENU_AND_TOOL_CANNOT_DOWNLOAD",
+    "empirical_attempt": "Navigated in authenticated Qualia Cloud workspace 'Voltron v5 GPU optimization' to Workspace files -> qualia-model -> model. Exhaustively tested every UI and official export route: (1) right-click context menu and hover on 'qualia-model' and 'voltron_v5_opd_sheaf_butterfly_qoft_24l.pt' + screenshot confirmed the narrow integrated Browser pane renders the compact drawer with no desktop File Explorer sidebar or Download menu; clicking the .pt shows 'This file looks binary, so it can't be opened as text.' with no Download button; (2) tested Ctrl+- zoom-out, Command Palette (Ctrl+P) -> 'Show explorer' (Ctrl+Shift+E), and 'Use the editor-first layout' — none expanded the narrow embedded pane into desktop width; (3) opened the official Command Palette -> 'Export workspace' dialog (.qualia archive with 'Include workspace files' switch), and verified official docs (file-explorer.md, shared-workspaces.md, app-menu.md, getting-started.md, hillclimb.md): there is no Cloud-to-Desktop auto-sync or CLI pull command, and the browser automation tool itself cannot download files. Zero v5 files landed on local disk; all local models in qualia-model/model/ remain intact.",
+    "required_user_action": "Either (A) open https://app.quadrillion.ai/w/workspace-c2b734da-035d-46fd-b9e9-b5db439f3337 in a full-width browser window to display the desktop File Explorer and right-click -> Download the 3 v5 checkpoints in qualia-model/model/ (or the qualia-model/ folder as ZIP), OR (B) press Ctrl+P -> Export workspace with 'Include workspace files' enabled directly in the Cloud tab. Then provide the downloaded path so sync_cloud_model.py can verify SHA-256, validate loader compatibility (without overwriting full 826 MB models with adapters), back up the old local model, and install."
+  },
+  "sync_utility_e2e_verification": {
+    "script": "qualia-model/trainer/scripts/sync_cloud_model.py",
+    "status": "PASSED",
+    "tests_verified": [
+      "Test 1: 24-layer 826 MB packed Lfm3 checkpoint swap in isolated temp sandbox with real load_sota_2trit_layers pre/post check, backup of previous local model, SHA-256 verification, and receipt JSON",
+      "Test 2: ZIP archive extraction of adapter .pt + cloud_job_report.json with schema validation and receipt JSON",
+      "Test 3: Negative type-mismatch guard verified (refuses overwriting full_24layer_model 826 MB with adapter_on_m6 6.3 MB)"
+    ]
+  }
+}

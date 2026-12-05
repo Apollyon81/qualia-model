@@ -1,0 +1,539 @@
+{
+  "n_passed_24": 20,
+  "n_total_24": 24,
+  "cap24_total_pct": 83.33333333333333,
+  "cap16_total_pct": 81.25,
+  "n_passed_16": 13,
+  "cap24_math_pct": 75.0,
+  "cap24_code_pct": 100.0,
+  "cap24_logic_fmt_pct": 75.0,
+  "details": [
+    {
+      "task_id": "math_1_arith",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 16,
+      "output": "37 * 24 = 888\n888 - 118 = 770"
+    },
+    {
+      "task_id": "math_2_linear",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 5,
+      "output": "x = 18"
+    },
+    {
+      "task_id": "math_3_system",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 73,
+      "output": "a + b = 25\na - b = 7\nAdding the two equations, we get 2a = 32, so a = 16.\nSubtracting the second equation from the first, we get 2b = 18, so b = 9.\nTherefore, a * b = 16 * 9 = 144."
+    },
+    {
+      "task_id": "math_4_percent",
+      "category": "math",
+      "passed": false,
+      "n_tokens": 11,
+      "output": "The final price of the jacket is $144."
+    },
+    {
+      "task_id": "math_5_combo",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 49,
+      "output": "$\\binom{6}{3} = \\frac{6!}{3!(6-3)!} = \\frac{6 \\cdot 5 \\cdot 4}{3 \\cdot 2 \\cdot 1} = 20$"
+    },
+    {
+      "task_id": "code_1_palindrome",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 37,
+      "output": "def is_palindrome(s: str) -> bool:\n    s = ''.join(char for char in s.lower() if char.isalnum())\n    return s == s[::-1]"
+    },
+    {
+      "task_id": "code_2_fib",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 50,
+      "output": "def fib(n: int) -> int:\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fib(n-1) + fib(n-2)"
+    },
+    {
+      "task_id": "code_3_primes",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 86,
+      "output": "def count_primes(n: int) -> int:\n    primes = []\n    for i in range(2, n):\n        is_prime = True\n        for j in range(2, int(i ** 0.5) + 1):\n            if i % j == 0:\n                is_prime = False\n                break\n        if is_prime:\n            primes.append(i)\n    return len(primes)"
+    },
+    {
+      "task_id": "code_4_twosum",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 55,
+      "output": "def two_sum(nums: list[int], target: int) -> list[int]:\n    seen = {}\n    for i, num in enumerate(nums):\n        if target - num in seen:\n            return [seen[target - num], i]\n        seen[num] = i"
+    },
+    {
+      "task_id": "code_5_rle",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 102,
+      "output": "def run_length_encode(s: str) -> list[tuple[str, int]]:\n    if not s:\n        return []\n    result = []\n    current_char = s[0]\n    count = 1\n    for char in s[1:]:\n        if char == current_char:\n            count += 1\n        else:\n            result.append((current_char, count))\n            current_char = char\n            count = 1\n    result.append((current_char, count))\n    return result"
+    },
+    {
+      "task_id": "logic_1_order",
+      "category": "logic",
+      "passed": false,
+      "n_tokens": 2,
+      "output": "Bob"
+    },
+    {
+      "task_id": "logic_2_syllogism",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 32,
+      "output": "No, because the premises state that all blorps are zigs and no zigs are kels, so blorps cannot be kels."
+    },
+    {
+      "task_id": "logic_3_race",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 8,
+      "output": "You are now in second place."
+    },
+    {
+      "task_id": "fmt_1_json",
+      "category": "format",
+      "passed": true,
+      "n_tokens": 25,
+      "output": "{\n  \"element\": \"Carbon\",\n  \"symbol\": \"C\",\n  \"atomic_number\": 6\n}"
+    },
+    {
+      "task_id": "sci_2_orthog",
+      "category": "science",
+      "passed": true,
+      "n_tokens": 14,
+      "output": "||Qx||_2 = ||x||_2."
+    },
+    {
+      "task_id": "sci_3_newton",
+      "category": "science",
+      "passed": false,
+      "n_tokens": 26,
+      "output": "The conservative force F is related to the potential energy E(r) by the formula:\n\nF = -dE(r)/dr"
+    },
+    {
+      "task_id": "math_6_arith_series",
+      "category": "math",
+      "passed": false,
+      "n_tokens": 13,
+      "output": "The sum of the first 10 terms is 550."
+    },
+    {
+      "task_id": "math_7_modpow",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 17,
+      "output": "3^7 = 2187\n2187 % 10 = 7"
+    },
+    {
+      "task_id": "math_8_work_rate",
+      "category": "math",
+      "passed": true,
+      "n_tokens": 97,
+      "output": "Let's assume the total volume of the tank is 1 unit.\n\nPipe A fills the tank in 6 hours, so its rate is 1/6 units per hour.\nPipe B fills the tank in 3 hours, so its rate is 1/3 units per hour.\n\nWhen working together, their combined rate is 1/6 + 1/3 = 1/2 units per hour.\n\nTherefore, they take 2 hours to fill the tank."
+    },
+    {
+      "task_id": "code_6_bsearch",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 92,
+      "output": "def binary_search(nums: list[int], target: int) -> int:\n    left, right = 0, len(nums) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if nums[mid] == target:\n            return mid\n        elif nums[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1"
+    },
+    {
+      "task_id": "code_7_anagram",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 56,
+      "output": "def is_anagram(a: str, b: str) -> bool:\n    a = a.lower()\n    b = b.lower()\n    a = a.replace(' ', '')\n    b = b.replace(' ', '')\n    return sorted(a) == sorted(b)"
+    },
+    {
+      "task_id": "code_8_flatten",
+      "category": "code",
+      "passed": true,
+      "n_tokens": 47,
+      "output": "def flatten(nested: list) -> list:\n    result = []\n    for item in nested:\n        if isinstance(item, list):\n            result.extend(flatten(item))\n        else:\n            result.append(item)\n    return result"
+    },
+    {
+      "task_id": "logic_4_switches",
+      "category": "logic",
+      "passed": true,
+      "n_tokens": 26,
+      "output": "Yes, we can conclude that it did not rain. If the street is not wet, then it is not raining."
+    },
+    {
+      "task_id": "fmt_2_json_list",
+      "category": "format",
+      "passed": true,
+      "n_tokens": 29,
+      "output": "{\n  \"planet\": \"Mars\",\n  \"order_from_sun\": 4,\n  \"moons\": 2\n}"
+    }
+  ],
+  "name": "M6_2trit_H2048_g32_GPTAQ",
+  "qstats": {
+    "mode": "2trit",
+    "hadamard_block": 2048,
+    "group_size": 32,
+    "asym_alpha": 0.15,
+    "use_aga": false,
+    "use_block_rec": false,
+    "quant_elapsed_s": 1524.2834666000126,
+    "layers_vram_mb": 787.79833984375,
+    "quantized_weights_count": 1465909248,
+    "mean_val_rel_rmse": 0.31637794834872085,
+    "final_val_rel_rmse": 0.33316925168037415,
+    "layer_stats": [
+      {
+        "layer": 0,
+        "type": "conv",
+        "calib_rel_rmse": 0.1302644908428192,
+        "val_rel_rmse": 0.16381341218948364,
+        "sub_errs": {
+          "conv.in_proj": 0.05811556056141853,
+          "conv.out_proj": 0.03156711161136627,
+          "feed_forward.w1": 0.06395965814590454,
+          "feed_forward.w3": 0.08163540810346603,
+          "feed_forward.w2": 0.019761789590120316
+        }
+      },
+      {
+        "layer": 1,
+        "type": "conv",
+        "calib_rel_rmse": 0.16579794883728027,
+        "val_rel_rmse": 0.21846790611743927,
+        "sub_errs": {
+          "conv.in_proj": 0.054877880960702896,
+          "conv.out_proj": 0.03892623260617256,
+          "feed_forward.w1": 0.05091535300016403,
+          "feed_forward.w3": 0.09632222354412079,
+          "feed_forward.w2": 0.025715282186865807
+        }
+      },
+      {
+        "layer": 2,
+        "type": "full_attention",
+        "calib_rel_rmse": 0.1821981966495514,
+        "val_rel_rmse": 0.23831671476364136,
+        "sub_errs": {
+          "self_attn.q_proj": 0.05474249646067619,
+          "self_attn.k_proj": 0.05334438756108284,
+          "self_attn.v_proj": 0.08236284554004669,
+          "self_attn.o_proj": 0.05520632117986679,
+          "feed_forward.w1": 0.044095009565353394,
+          "feed_forward.w3": 0.10070698708295822,
+          "feed_forward.w2": 0.04044165834784508
+        }
+      },
+      {
+        "layer": 3,
+        "type": "conv",
+        "calib_rel_rmse": 0.20348292589187622,
+        "val_rel_rmse": 0.2669474184513092,
+        "sub_errs": {
+          "conv.in_proj": 0.052954599261283875,
+          "conv.out_proj": 0.041831597685813904,
+          "feed_forward.w1": 0.05692880228161812,
+          "feed_forward.w3": 0.09340209513902664,
+          "feed_forward.w2": 0.039854925125837326
+        }
+      },
+      {
+        "layer": 4,
+        "type": "sliding_attention",
+        "calib_rel_rmse": 0.19679348170757294,
+        "val_rel_rmse": 0.25998884439468384,
+        "sub_errs": {
+          "self_attn.q_proj": 0.05928266420960426,
+          "self_attn.k_proj": 0.055524758994579315,
+          "self_attn.v_proj": 0.0797472819685936,
+          "self_attn.o_proj": 0.060836561024188995,
+          "feed_forward.w1": 0.0501907654106617,
+          "feed_forward.w3": 0.0920737087726593,
+          "feed_forward.w2": 0.03730219975113869
+        }
+      },
+      {
+        "layer": 5,
+        "type": "conv",
+        "calib_rel_rmse": 0.21448704600334167,
+        "val_rel_rmse": 0.29116126894950867,
+        "sub_errs": {
+          "conv.in_proj": 0.04664359986782074,
+          "conv.out_proj": 0.035907063633203506,
+          "feed_forward.w1": 0.056893594563007355,
+          "feed_forward.w3": 0.08984608948230743,
+          "feed_forward.w2": 0.031398672610521317
+        }
+      },
+      {
+        "layer": 6,
+        "type": "full_attention",
+        "calib_rel_rmse": 0.2504802644252777,
+        "val_rel_rmse": 0.3189880847930908,
+        "sub_errs": {
+          "self_attn.q_proj": 0.049394261091947556,
+          "self_attn.k_proj": 0.052780382335186005,
+          "self_attn.v_proj": 0.06898779422044754,
+          "self_attn.o_proj": 0.059816889464855194,
+          "feed_forward.w1": 0.05799401178956032,
+          "feed_forward.w3": 0.08368200063705444,
+          "feed_forward.w2": 0.03632991760969162
+        }
+      },
+      {
+        "layer": 7,
+        "type": "conv",
+        "calib_rel_rmse": 0.2728683054447174,
+        "val_rel_rmse": 0.3497260808944702,
+        "sub_errs": {
+          "conv.in_proj": 0.051278334110975266,
+          "conv.out_proj": 0.029432401061058044,
+          "feed_forward.w1": 0.0630641058087349,
+          "feed_forward.w3": 0.08914750814437866,
+          "feed_forward.w2": 0.03640592098236084
+        }
+      },
+      {
+        "layer": 8,
+        "type": "sliding_attention",
+        "calib_rel_rmse": 0.2591092884540558,
+        "val_rel_rmse": 0.3333030641078949,
+        "sub_errs": {
+          "self_attn.q_proj": 0.0590425543487072,
+          "self_attn.k_proj": 0.05202673375606537,
+          "self_attn.v_proj": 0.07572315633296967,
+          "self_attn.o_proj": 0.05446220561861992,
+          "feed_forward.w1": 0.05948084965348244,
+          "feed_forward.w3": 0.0880398228764534,
+          "feed_forward.w2": 0.03822263330221176
+        }
+      },
+      {
+        "layer": 9,
+        "type": "conv",
+        "calib_rel_rmse": 0.2850053310394287,
+        "val_rel_rmse": 0.37607893347740173,
+        "sub_errs": {
+          "conv.in_proj": 0.04979689419269562,
+          "conv.out_proj": 0.03400150686502457,
+          "feed_forward.w1": 0.06483633071184158,
+          "feed_forward.w3": 0.08327055722475052,
+          "feed_forward.w2": 0.0380113311111927
+        }
+      },
+      {
+        "layer": 10,
+        "type": "full_attention",
+        "calib_rel_rmse": 0.2758234739303589,
+        "val_rel_rmse": 0.3490310311317444,
+        "sub_errs": {
+          "self_attn.q_proj": 0.049817655235528946,
+          "self_attn.k_proj": 0.05383137986063957,
+          "self_attn.v_proj": 0.06629633158445358,
+          "self_attn.o_proj": 0.05110861733555794,
+          "feed_forward.w1": 0.052163951098918915,
+          "feed_forward.w3": 0.07928445935249329,
+          "feed_forward.w2": 0.0363088920712471
+        }
+      },
+      {
+        "layer": 11,
+        "type": "conv",
+        "calib_rel_rmse": 0.29576313495635986,
+        "val_rel_rmse": 0.3717433512210846,
+        "sub_errs": {
+          "conv.in_proj": 0.04942847788333893,
+          "conv.out_proj": 0.03714869171380997,
+          "feed_forward.w1": 0.05596168339252472,
+          "feed_forward.w3": 0.08335855603218079,
+          "feed_forward.w2": 0.03977875038981438
+        }
+      },
+      {
+        "layer": 12,
+        "type": "sliding_attention",
+        "calib_rel_rmse": 0.2443600296974182,
+        "val_rel_rmse": 0.3130015432834625,
+        "sub_errs": {
+          "self_attn.q_proj": 0.059013646095991135,
+          "self_attn.k_proj": 0.05508705973625183,
+          "self_attn.v_proj": 0.08325843513011932,
+          "self_attn.o_proj": 0.04774570092558861,
+          "feed_forward.w1": 0.04959306865930557,
+          "feed_forward.w3": 0.07855238765478134,
+          "feed_forward.w2": 0.03548059239983559
+        }
+      },
+      {
+        "layer": 13,
+        "type": "conv",
+        "calib_rel_rmse": 0.2607460618019104,
+        "val_rel_rmse": 0.34008607268333435,
+        "sub_errs": {
+          "conv.in_proj": 0.045518286526203156,
+          "conv.out_proj": 0.03630256652832031,
+          "feed_forward.w1": 0.050136927515268326,
+          "feed_forward.w3": 0.07863689959049225,
+          "feed_forward.w2": 0.04241779074072838
+        }
+      },
+      {
+        "layer": 14,
+        "type": "full_attention",
+        "calib_rel_rmse": 0.2804635763168335,
+        "val_rel_rmse": 0.3590141832828522,
+        "sub_errs": {
+          "self_attn.q_proj": 0.05401884764432907,
+          "self_attn.k_proj": 0.05403231084346771,
+          "self_attn.v_proj": 0.07979673892259598,
+          "self_attn.o_proj": 0.05664176121354103,
+          "feed_forward.w1": 0.049394410103559494,
+          "feed_forward.w3": 0.07220077514648438,
+          "feed_forward.w2": 0.03424873203039169
+        }
+      },
+      {
+        "layer": 15,
+        "type": "conv",
+        "calib_rel_rmse": 0.2790569067001343,
+        "val_rel_rmse": 0.3614789843559265,
+        "sub_errs": {
+          "conv.in_proj": 0.05815114453434944,
+          "conv.out_proj": 0.059381045401096344,
+          "feed_forward.w1": 0.058549363166093826,
+          "feed_forward.w3": 0.09518241137266159,
+          "feed_forward.w2": 0.04600752890110016
+        }
+      },
+      {
+        "layer": 16,
+        "type": "sliding_attention",
+        "calib_rel_rmse": 0.254455029964447,
+        "val_rel_rmse": 0.32812055945396423,
+        "sub_errs": {
+          "self_attn.q_proj": 0.06986407190561295,
+          "self_attn.k_proj": 0.057238832116127014,
+          "self_attn.v_proj": 0.08490023761987686,
+          "self_attn.o_proj": 0.04474444314837456,
+          "feed_forward.w1": 0.07501272857189178,
+          "feed_forward.w3": 0.09066804498434067,
+          "feed_forward.w2": 0.04738856106996536
+        }
+      },
+      {
+        "layer": 17,
+        "type": "conv",
+        "calib_rel_rmse": 0.27251535654067993,
+        "val_rel_rmse": 0.3534725606441498,
+        "sub_errs": {
+          "conv.in_proj": 0.06499992311000824,
+          "conv.out_proj": 0.05118632689118385,
+          "feed_forward.w1": 0.07526141405105591,
+          "feed_forward.w3": 0.09688503295183182,
+          "feed_forward.w2": 0.04386371374130249
+        }
+      },
+      {
+        "layer": 18,
+        "type": "full_attention",
+        "calib_rel_rmse": 0.25534650683403015,
+        "val_rel_rmse": 0.3209891617298126,
+        "sub_errs": {
+          "self_attn.q_proj": 0.07773859053850174,
+          "self_attn.k_proj": 0.06421767920255661,
+          "self_attn.v_proj": 0.053516339510679245,
+          "self_attn.o_proj": 0.03531312569975853,
+          "feed_forward.w1": 0.07701370120048523,
+          "feed_forward.w3": 0.09705866128206253,
+          "feed_forward.w2": 0.04062320291996002
+        }
+      },
+      {
+        "layer": 19,
+        "type": "conv",
+        "calib_rel_rmse": 0.25523343682289124,
+        "val_rel_rmse": 0.3230977952480316,
+        "sub_errs": {
+          "conv.in_proj": 0.05882085859775543,
+          "conv.out_proj": 0.04592147096991539,
+          "feed_forward.w1": 0.07229608297348022,
+          "feed_forward.w3": 0.09594278782606125,
+          "feed_forward.w2": 0.04636954516172409
+        }
+      },
+      {
+        "layer": 20,
+        "type": "sliding_attention",
+        "calib_rel_rmse": 0.25619885325431824,
+        "val_rel_rmse": 0.3170599341392517,
+        "sub_errs": {
+          "self_attn.q_proj": 0.07007414102554321,
+          "self_attn.k_proj": 0.05050601437687874,
+          "self_attn.v_proj": 0.05249103903770447,
+          "self_attn.o_proj": 0.040601346641778946,
+          "feed_forward.w1": 0.08397421985864639,
+          "feed_forward.w3": 0.09292078018188477,
+          "feed_forward.w2": 0.04109173268079758
+        }
+      },
+      {
+        "layer": 21,
+        "type": "conv",
+        "calib_rel_rmse": 0.28005915880203247,
+        "val_rel_rmse": 0.34376975893974304,
+        "sub_errs": {
+          "conv.in_proj": 0.061313554644584656,
+          "conv.out_proj": 0.04298150911927223,
+          "feed_forward.w1": 0.08424466848373413,
+          "feed_forward.w3": 0.0966850221157074,
+          "feed_forward.w2": 0.04113610461354256
+        }
+      },
+      {
+        "layer": 22,
+        "type": "full_attention",
+        "calib_rel_rmse": 0.2970484495162964,
+        "val_rel_rmse": 0.3622448444366455,
+        "sub_errs": {
+          "self_attn.q_proj": 0.04964135214686394,
+          "self_attn.k_proj": 0.04429889842867851,
+          "self_attn.v_proj": 0.05684182047843933,
+          "self_attn.o_proj": 0.06759119033813477,
+          "feed_forward.w1": 0.06594324111938477,
+          "feed_forward.w3": 0.07840783894062042,
+          "feed_forward.w2": 0.04129612445831299
+        }
+      },
+      {
+        "layer": 23,
+        "type": "conv",
+        "calib_rel_rmse": 0.2795276343822479,
+        "val_rel_rmse": 0.33316925168037415,
+        "sub_errs": {
+          "conv.in_proj": 0.04612084478139877,
+          "conv.out_proj": 0.046552833169698715,
+          "feed_forward.w1": 0.06465587019920349,
+          "feed_forward.w3": 0.0695350393652916,
+          "feed_forward.w2": 0.04231686145067215
+        }
+      }
+    ]
+  },
+  "ppl_test": 59.9278863220899,
+  "ppl_val": 50.24784391231971,
+  "kl_test": 0.28351185331121087,
+  "kl_val": 0.25866380240768194,
+  "top1_test_pct": 71.6064453125,
+  "gen_mj_per_tok": 9571.108655297976,
+  "gen_tok_per_s": 5.0767930187166375,
+  "peak_vram_mb": 1450.19921875,
+  "size_gb": 0.826252147
+}

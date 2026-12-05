@@ -1,0 +1,62 @@
+[
+  {
+    "variant": "bf16_baseline",
+    "strict_ternary": false,
+    "uses_rotation_phi": false,
+    "ternary_stages": 0,
+    "rank_acc_rand_pct": 11.993243243243242,
+    "rank_acc_rand_ci_lo": 10.563717846404353,
+    "rank_acc_rand_ci_hi": 13.58682975942021,
+    "rank_acc_hard_pct": 38.4009009009009,
+    "energy_drop_dE": 10.855400025375243,
+    "ppl_k0": 7296.240161807666,
+    "ppl_k1": 71.14145253411883,
+    "steering_nll_gain": 4.630444263848733,
+    "steering_ppl_gain_pct": 99.02495736219717
+  },
+  {
+    "variant": "ternary_pure_g128",
+    "strict_ternary": true,
+    "uses_rotation_phi": false,
+    "ternary_stages": 1,
+    "rank_acc_rand_pct": 42.623873873873876,
+    "rank_acc_rand_ci_lo": 40.342270558496125,
+    "rank_acc_rand_ci_hi": 44.93731719907871,
+    "rank_acc_hard_pct": 48.873873873873876,
+    "energy_drop_dE": -9.494248277559052,
+    "ppl_k0": 198244.94804417097,
+    "ppl_k1": 78386.76522376401,
+    "steering_nll_gain": 0.927848275252213,
+    "steering_ppl_gain_pct": 60.45964046140603
+  },
+  {
+    "variant": "ternary_rot_phi_gptq_g128",
+    "strict_ternary": true,
+    "uses_rotation_phi": true,
+    "ternary_stages": 1,
+    "rank_acc_rand_pct": 38.85135135135135,
+    "rank_acc_rand_ci_lo": 36.61088172845249,
+    "rank_acc_rand_ci_hi": 41.13994556925605,
+    "rank_acc_hard_pct": 48.02927927927928,
+    "energy_drop_dE": -14.874261811023622,
+    "ppl_k0": 37095.396752279186,
+    "ppl_k1": 27024.873160015504,
+    "steering_nll_gain": 0.31673521507443425,
+    "steering_ppl_gain_pct": 27.147636833524196
+  },
+  {
+    "variant": "dual_ternary_rot_phi_g128",
+    "strict_ternary": true,
+    "uses_rotation_phi": true,
+    "ternary_stages": 2,
+    "rank_acc_rand_pct": 15.99099099099099,
+    "rank_acc_rand_ci_lo": 14.360033717346033,
+    "rank_acc_rand_ci_hi": 17.768752584754765,
+    "rank_acc_hard_pct": 44.36936936936937,
+    "energy_drop_dE": 4.880847840797244,
+    "ppl_k0": 12940.980092424226,
+    "ppl_k1": 324.59901181977415,
+    "steering_nll_gain": 3.6855636957123528,
+    "steering_ppl_gain_pct": 97.49169684597695
+  }
+]

@@ -1,0 +1,67 @@
+{
+  "exhaustive_proof": {
+    "states_5_tested": 59049,
+    "mismatches_5": 0,
+    "states_4_tested": 6561,
+    "mismatches_4": 0
+  },
+  "b12823_lfm3_hadamard_probe": "0.00.215.180 E llama_model_load: error loading model: error loading model hyperparameters: prism.hadamard: arch 'lfm3' is not verified to apply the activation transform to all folded weights | 0.00.215.186 E cmn  common_init_: failed to load model 'C:\\Users\\Taiwue\\Documents\\IA-geometric\\artifacts\\_probe_lfm3_hadamard.gguf' | 0.00.215.188 E srv    load_model: failed to load model, 'C:\\Users\\Taiwue\\Documents\\IA-geometric\\artifacts\\_probe_lfm3_hadamard.gguf' | 0.00.215.910 E srv  server_run_i: exiting due to model loading error",
+  "elapsed_s": 11.26,
+  "rows": [
+    {
+      "codec": "BT2_0_base9_hadamard",
+      "label": "BT2_0 Base-9 (54B/128w) + FWHT",
+      "online_fwht": true,
+      "runtime_status": "Proposed ggml type",
+      "effective_bpw": 3.375,
+      "layers_24_mib": 589.78,
+      "est_full_gguf_mib": 1156.8,
+      "rel_rmse_vs_m5_pct": 0.0,
+      "max_abs_err_vs_m5": 0.0
+    },
+    {
+      "codec": "BT2_1_tmac_hadamard",
+      "label": "BT2_1 T-MAC Dual-Plane (66B/128w) + FWHT",
+      "online_fwht": true,
+      "runtime_status": "Proposed ggml type",
+      "effective_bpw": 4.125,
+      "layers_24_mib": 720.84,
+      "est_full_gguf_mib": 1287.9,
+      "rel_rmse_vs_m5_pct": 0.0,
+      "max_abs_err_vs_m5": 0.0
+    },
+    {
+      "codec": "Q4_0_exact_hadamard",
+      "label": "Q4_0 Exact (18B/32w) + prism.hadamard",
+      "online_fwht": true,
+      "runtime_status": "Upstream post-PR #33387",
+      "effective_bpw": 4.5,
+      "layers_24_mib": 786.38,
+      "est_full_gguf_mib": 1353.4,
+      "rel_rmse_vs_m5_pct": 0.0,
+      "max_abs_err_vs_m5": 0.0
+    },
+    {
+      "codec": "Q8_0_unfolded_weff",
+      "label": "Q8_0 Unfolded W_eff (34B/32w, no FWHT)",
+      "online_fwht": false,
+      "runtime_status": "Atomic Chat b12823 today",
+      "effective_bpw": 8.5,
+      "layers_24_mib": 1485.38,
+      "est_full_gguf_mib": 2052.4,
+      "rel_rmse_vs_m5_pct": 0.556765,
+      "max_abs_err_vs_m5": 0.00507476
+    },
+    {
+      "codec": "Q4_0_unfolded_weff_negctrl",
+      "label": "Q4_0 Unfolded W_eff (18B/32w, neg ctrl)",
+      "online_fwht": false,
+      "runtime_status": "Stock llama.cpp naive",
+      "effective_bpw": 4.5,
+      "layers_24_mib": 786.38,
+      "est_full_gguf_mib": 1353.4,
+      "rel_rmse_vs_m5_pct": 9.859209,
+      "max_abs_err_vs_m5": 0.0869664
+    }
+  ]
+}
