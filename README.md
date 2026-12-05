@@ -1,6 +1,13 @@
 # Qualia Model — Voltron 1.1 Mini geométrico ternário
 
-Este repositório documenta e reproduz a campanha de **ternarização geométrica** do **Voltron 1.1 Mini** (`Akahsizrr/voltron-1.1-mini`, `Lfm3ForCausalLM`, 1,991B parâmetros). O objetivo não é apenas comprimir o modelo: é manter a **capacidade verificável** e a **coerência geométrica entre camadas** enquanto os pesos passam de BF16 para 2 trits balanceados (9 níveis) e o treino ocorre apenas em **rotações ortogonais**.
+Este repositório documenta e reproduz a campanha de **ternarização geométrica** do **Voltron 1.1 Mini** (`Akahsizrr/voltron-1.1-mini`, `Lfm3ForCausalLM`, 1,991B parâmetros). O objetivo não é apenas comprimir o modelo: é **treinar a base ternária pelo seu grau de liberdade contínuo — o spin**, entendido como rotação de ângulo e fase acumulada, usando a **energia** como potencial de treino e o **aprendizado por energia** como critério de atualização, com a **teoria das categorias** descrevendo como relações entre spins e fases se formam e se compõem entre camadas. Os trits (2 por peso, 9 níveis) e as escalas permanecem congelados; o que se aprende são os ângulos das rotações `SO(d)` que transportam a fase ao longo da rede. Assim se preservam a **capacidade verificável** e a **coerência geométrica entre camadas**.
+
+**As quatro relações em uma linha:**
+
+- **Ternário → spin (rotação/fase):** os 9 níveis são a **amplitude discreta**; a rotação ortogonal fornece a **direção e a fase contínuas**. Como trits e escalas não mudam, o ternário é o suporte sobre o qual o spin atua: a fase acumulada é o produto ordenado dos ângulos de Givens ao longo das camadas, não uma alteração dos níveis.
+- **Spin → energia:** `R ∈ SO(d)` é a variável contínua do potencial `F(q, θ) = E_q[E_θ(x)] − T·H(q)`. Sendo `R` isométrica, a energia hiperesférica é preservada — o gradiente só pode reduzir `F` alinhando direções. A perda de cobordo é uma energia de Dirichlet sobre o transporte `O_{v←u}`, penalizando fases inconsistentes entre camadas.
+- **Energia → aprendizado:** aprender é baixar `F` sem destruir informação. Minimizar apenas `E` colapsa a distribuição (`E → −∞`); KL, entropia/temperatura e contraste transformam a queda de energia em aprendizado. `mJ/tok` é custo de hardware, não objetivo de otimização.
+- **Rotação → categorias:** cada rotação é um isomorfismo (`R⁻¹ = Rᵀ`) e a composição de camadas é um funtor do grupoide de caminhos para `SO(d)`; a fase acumulada é transporte paralelo e a holonomia em ciclos mede a falha dessa composição (o que o cobordo audita). Lentes/`Para` descrevem o par forward/backward, e `Spin(d)` é o recobrimento duplo que torna a fase definida até sinal.
 
 ## O que o projeto demonstra
 
