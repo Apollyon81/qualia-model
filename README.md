@@ -1,120 +1,129 @@
-# Qualia Model — Voltron 1.1 Mini geométrico ternário
+# Qualia Model — Voltron 1.1 Mini Geométrico Ternário
 
-Este repositório documenta e reproduz a campanha de **ternarização geométrica** do **Voltron 1.1 Mini** (`Akahsizrr/voltron-1.1-mini`, `Lfm3ForCausalLM`, 1,991B parâmetros). O objetivo não é apenas comprimir o modelo: é **treinar a base ternária pelo seu grau de liberdade contínuo — o spin**, entendido como rotação de ângulo e fase acumulada, usando a **energia** como potencial de treino e o **aprendizado por energia** como critério de atualização, com a **teoria das categorias** descrevendo como relações entre spins e fases se formam e se compõem entre camadas. Os trits (2 por peso, 9 níveis) e as escalas permanecem congelados; o que se aprende são os ângulos das rotações `SO(d)` que transportam a fase ao longo da rede. Assim se preservam a **capacidade verificável** e a **coerência geométrica entre camadas**.
+Repositório canônico da campanha de **ternarização geométrica** do **Voltron 1.1 Mini** (`Akahsizrr/voltron-1.1-mini`, `Lfm3ForCausalLM`, 1,991B parâmetros) e da ponte formal que integra **ternário, rotação de ângulo, spin, fase, energia, aprendizagem e Teoria das Categorias** nos regimes **linear** e **não-linear**.
 
-**As quatro relações em uma linha:**
+A ideia central é simples: **congelar a grade discreta de 2 trits (amplitude) e treinar apenas o grau de liberdade contínuo — a rotação de ângulo e a fase acumulada entre camadas**, usando a energia livre como potencial de otimização e a Teoria das Categorias para garantir que composição, equivariância e transporte paralelo permaneçam consistentes.
 
-- **Ternário → spin (rotação/fase):** os 9 níveis são a **amplitude discreta**; a rotação ortogonal fornece a **direção e a fase contínuas**. Como trits e escalas não mudam, o ternário é o suporte sobre o qual o spin atua: a fase acumulada é o produto ordenado dos ângulos de Givens ao longo das camadas, não uma alteração dos níveis.
-- **Spin → energia:** `R ∈ SO(d)` é a variável contínua do potencial `F(q, θ) = E_q[E_θ(x)] − T·H(q)`. Sendo `R` isométrica, a energia hiperesférica é preservada — o gradiente só pode reduzir `F` alinhando direções. A perda de cobordo é uma energia de Dirichlet sobre o transporte `O_{v←u}`, penalizando fases inconsistentes entre camadas.
-- **Energia → aprendizado:** aprender é baixar `F` sem destruir informação. Minimizar apenas `E` colapsa a distribuição (`E → −∞`); KL, entropia/temperatura e contraste transformam a queda de energia em aprendizado. `mJ/tok` é custo de hardware, não objetivo de otimização.
-- **Rotação → categorias:** cada rotação é um isomorfismo (`R⁻¹ = Rᵀ`) e a composição de camadas é um funtor do grupoide de caminhos para `SO(d)`; a fase acumulada é transporte paralelo e a holonomia em ciclos mede a falha dessa composição (o que o cobordo audita). Lentes/`Para` descrevem o par forward/backward, e `Spin(d)` é o recobrimento duplo que torna a fase definida até sinal.
+---
 
-## O que o projeto demonstra
+## O que sabemos: mapa linear e não-linear dos seis pilares
 
-1. **Ternário sem perda de capacidade:** o checkpoint `M6` (2 trits balanceados `3q1 + q2`, Hadamard `H_2048`, `group_size=32`, GPTAQ assimétrico) iguala o BF16 nas 24 tarefas verificáveis (20/24 estrito, 21/24 semântico, 8/8 Python) com PPL 59,93 e 826 MB.
-2. **Treino só nos ângulos:** mantendo 100% dos trits e escalas congelados, um adaptador Butterfly Givens de **0,89 MB** (0,44M ângulos) reduz a PPL para **45,76** — abaixo do BF16 (51,90) — sem perder nenhuma tarefa.
-3. **Coerência de feixe:** uma perda ativa de cobordo sobre as transições de camada reduz causalmente o cisalhamento `SO(32)` e a holonomia `O3`, mesmo quando isso custa alguns décimos de PPL.
-4. **Eficiência de hardware:** o kernel Triton 2-trit + Butterfly GPU-residente corta a energia de geração de 9.013 para **3.539 mJ/tok** e sobe de 6,01 para **14,75 tok/s** na NVIDIA L4.
+Cada pilar possui um núcleo **linear** (exato, isométrico ou conservativo) e uma extensão **não-linear** (quantizada, curva, dissipativa ou híbrida). O rigor está no **invariante preservado** na passagem de um regime ao outro:
 
-## A cadeia conceitual em cinco elos
+| Pilar | Regime linear (exato / isométrico) | Regime não-linear (curvo / discreto / dissipativo) | Invariante validado no projeto |
+| --- | --- | --- | --- |
+| **1. Ternário** | Multiplicação linear `y = W_rot (R^T x)` na base rotacionada (`H_2048`). | Projeção discreta 2-trit `3q1 + q2 in {-4..+4}` (9 níveis) + relaxação `C^inf` HESTIA/Tequila (`tau -> 0`) + escala adaptativa Lloyd-Max. | Bijectividade Base-9 (`9^5 = 59.049 < 2^16`, 0% RMSE); 20/24 tarefas preservadas (1-trit colapsa para 4/24). |
+| **2. Rotação de ângulo e Spin** | Isometria linear `R in SO(d)` (`R^T R = I`, `det R = +1`); recobrimento duplo `pi: Spin(3) ~= SU(2) -> SO(3)` por produto sanduíche `U (x.sigma) U^dagger` e ação `Q_{l,p} (x) I_{2l+1}` em `O(3)`. | Otimização na variedade curva `SO(b)` via retração de Cayley FP64, momentum intrínseco na álgebra de Lie `so(b)` e filtro polar Tikhonov `C^inf`. | Energia hiperesférica preservada (`det = +1`, `ortho <= 4.2e-7`); `U(2pi) = -I_2` vs. `R(2pi) = +I_3` (`1.7e-16`); naturalidade Schur `1.9e-16` vs. quebra `320x-350x` em `m-mixing`. |
+| **3. Fase e OAM** | Grupo abeliano `U(1) ~= SO(2)` e separação gauge-invariante entre OAM orbital e spin óptico `L_z^inv = l + w*sigma`, `S_z^inv = sigma`. | Levantamento ao recobrimento universal `R -> S^1` (phase unwrapping), projeções alternadas POCS em faixas quantizadas e malha DPLL Tipo II/III com detector circular `sin(phi_ref - phi_hat)`. | Elimina inversão por wrap-around modular (`2 -> 0`), corta erro L2 de fase 3-bit em **91,0%** e reproduz cancelamento de vórtices (`l_total = 0` com OAM intrínseco `+0,5201`). |
+| **4. Energia e dissipação** | Oscilador harmônico conservativo (`G = 0`, `|lambda| = 1`, fronteira espectral de medida nula) e energia livre de equilíbrio. | Dinâmica dissipativa D-LinOSS IMEX (`G > 0`, passo `dt_k` variável self-timed), energia livre variacional `F = E - T*H`, limite epistêmico `Sigma >= W_2^2 / T` e trabalho em excesso em EBMs via métrica de Fisher `zeta = beta^-1 (tau^r * g)`. | Dissipação 100% monotônica (`E_f/E_0 = 0,0003` em FP64 e `int16`); cota de Tierno `H(A) <= E(A) <= H(A)+K` (-26,2% energia); `-77,6%` trabalho em excesso no EBM. |
+| **5. Aprendizagem** | Projeção tangente linear no espaço `so(b)` e contraste local de primeira ordem. | Treino on-policy (OPD + Pure-KL + cobordo), Equilibrium Propagation em duas fases (`beta = 0` vs. `beta != 0`, exigindo `W` simétrico e Hessiana definida positiva) e Storkey em ONNs digitais. | **Menos energia bruta não é aprender:** exige KL/entropia ou contraste. EqProp bate gradiente exato em `9,18e-9`; Storkey supera Hebb em escala (`80%` vs. `45%` em `N=50` ONN 5-bit). |
+| **6. Teoria das Categorias** | Funtor de perda de informação `FinProb -> (R>=0, +)`, naturalidade em `Rep(SO(d))`/`Rep(Spin(d))`, transporte paralelo `P_1(M) -> BG` e decomposição de Hodge discreta sobre feixes celulares `SO(k)`. | Composição de camadas como lentes em `Para(Diff)` / RDC (proibindo Hard-STE) e sistemas híbridos discreto-contínuos como objetos híbridos (Ames) e dupla categoria verticalmente cartesiana (Culbertson). | Lente `C^inf` satisfaz RDC em `7,12e-9` (Hard-STE viola em `100%` e colapsa EBM em `92,9%`); Hodge discreto ortogonal a `7,0e-17` com *R-index* real `0,4587` nas 24 camadas do Voltron; histerese Zenão-livre provada. |
 
-### 1. Ternário → rotação (spin)
+### Distinções críticas que a auditoria de rigor separou
 
-O ternário é o **estado discreto** dos pesos: cada matriz rotacionada vale `W_rot = α · (3q1 + q2)`, com `q1, q2 ∈ {-1, 0, +1}`, produzindo os nove níveis `{-4, …, +4}` e uma escala `α` por grupo de 32 pesos. O subscrito “rot” não significa que o ternário gira: significa que a quantização ocorre **depois** de uma mudança de base ortogonal (`H_2048`).
+1. **Spin em `SO(d)` vs. `Spin(d)` vs. spin quântico de Pauli:** no LLM (`d = 2048`), "spin" designa a rotação ortogonal `SO(d)` e o transporte de fase entre camadas; o recobrimento duplo `Spin(3) ~= SU(2) -> SO(3)` e as irreps `O(3)` (`Q_{l,p} (x) I_{2l+1}`) regem potenciais geométricos equivariantes; já `arXiv:2512.23248v2` modela a cadeia **XY quântica de spin-1/2 de Pauli** (`C^{2^N}` via Jordan-Wigner/Bogoliubov), distinta do modelo XY clássico planar em `(S^1)^N`.
+2. **Métrica de Wasserstein `W_2` vs. métrica de Fisher `g`:** o limite de velocidade epistêmica (`arXiv:2601.17607v2`) usa transporte `W_2` como ação epistêmica (não calor térmico), enquanto a mínima dissipação em EBMs (`arXiv:2510.03137v1`) usa a métrica termodinâmica de Fisher `zeta = beta^-1 (tau^r * g)`.
+3. **2-trit digital vs. taxa de spikes:** conforme Manohar (2026, Sec. 3), codificação por contagem de `n` spikes reduz incerteza apenas em `O(1/sqrt(n))`, contra `O(1/2^n)` digital (penalidade de ~400x no MNIST); nosso formato **2-trit balanceado (`3^2 = 9` níveis)** + rotações `SO(d)` preserva precisão exponencial com aritmética leve.
+4. **Energia informacional vs. energia elétrica:** `D_KL` e `L_sheaf` governam o aprendizado; `mJ/tok` mede custo físico de hardware. A redução de energia elétrica só é ganho real quando a capacidade verificável permanece intacta.
 
-A rotação é o **grau de liberdade contínuo** aplicado à entrada: `z = W_quantᵀ Rᵀ x`, com `R ∈ SO(d)`. Como `R` é ortogonal, normas e ângulos relativos entre neurônios (a **energia hiperesférica**) são preservados; por isso o QOFT evita o esquecimento catastrófico sem tocar nos trits. No LLM, “spin” é a intuição geométrica de uma conexão/frame em `SO(d)`; o spin físico `Spin(d)`/`O(3)` é usado apenas no Banco 2 (potenciais equivariantes), não no espaço latente de 2048 dimensões.
+### Como os seis pilares se compõem
 
-### 2. Rotação → treino por energia
-
-A função objetivo é a **energia livre variacional**:
-
-```
-F(q, θ) = E_q[E_θ(x)] − T·H(q) = F_eq(θ) + T·D_KL(q ‖ p_θ)
-```
-
-No QAT do projeto, `λ_CE = 0` e a perda é `D_KL(p_BF16 ‖ p_θ)`: a rotação é o parâmetro contínuo que minimiza essa energia livre mantendo o esqueleto ternário congelado. A **perda de cobordo de feixe** é uma energia de Dirichlet sobre o grafo de camadas:
-
-```
-E_F(x) = xᵀ L_F x = Σ_{(u,v)} ‖O_{v←u} x_u − x_v‖²
-```
-
-Minimizar `L_sheaf` é minimizar a energia de coerência do transporte entre camadas. A ablação causal mostra o trade-off: sem `L_sheaf`, a PPL cai para 44,39 mas o transporte `SO(32)` piora (0,0732 → 0,0751) e a holonomia `O3` sobe (0,0699 → 0,0721); com `L_sheaf = 0,25`, a PPL é 45,76 mas `SO(32) = 0,0708` e `O3 = 0,0664`. A energia de saída e a energia de feixe não são a mesma coisa: a segunda compra coerência interna ao custo de alguns décimos de PPL.
-
-### 3. Energia → aprendizado
-
-Menos energia bruta **não** equivale a aprender. Se um algoritmo minimiza apenas `E_q[E_θ]` sem o termo entrópico `−T·H(q)` nem o controle da função de partição, a solução trivial é `E_θ → −∞` (ou colapsar `q` num ponto), e a informação mútua entre entrada e saída vai a zero. O aprendizado baseado em energia evita o colapso por três caminhos formais: **contraste** (EBMs/Energy-Based Transformers), **relaxamento com perturbação alvo** (Equilibrium Propagation) ou **eficiência preditiva** (dissipação ligada à informação que prevê o futuro).
-
-No projeto, a KL contra o BF16 é a parte **informacional**; mJ/tok é a parte **física de hardware**. A quantização só é ganho útil quando preserva `D_KL` e as capacidades verificáveis — como no campeão Butterfly, que tem a menor `val_KL` (0,2151) e mantém 20/24 + 8/8 Python.
-
-### 4. Rotação → teoria das categorias
-
-Quatro construções formais conectam a rotação à composição de camadas:
-
-- **Perda de informação como funtor** (`FinProb → (R≥0, +)`): a perda de entropia é aditiva sob composição. Uma rotação ortogonal é um isomorfismo (`R⁻¹ = Rᵀ`), com perda intrínseca zero; uma projeção ternária não-injetiva perde informação aditivamente ao longo das camadas.
-- **`Para` / `Lens`**: cada camada é uma seta parametrizada `(P, f: P×A → B)`; a retropropagação é um funtor para **lentes** (forward + backward). O STE rígido do 1-trit viola a lente porque a seta backward postulada não é a derivada reversa verdadeira; a relaxação suave com recozimento `τ` restaura a lente.
-- **Naturalidade / equivariância**: ações de grupo são funtores `ρ: G → C`; camadas equivariantes são transformações naturais que fazem `f ∘ ρ_A(g) = ρ_B(g) ∘ f` comutar. Em `O(3)`, o Lema de Schur impõe `Q_{l,p} ⊗ I_{2l+1}` e `bias=False` para `l ≥ 1`.
-- **Lentes Bayesianas / Jogos Estatísticos**: a energia livre variacional é a perda contextual de uma lente aproximada; a regra da cadeia da entropia relativa emerge da composição horizontal por cópia.
-
-O elo geométrico é o **transporte paralelo como funtor** `tra: P₁(M) → BG` e o **feixe celular** `F: P(G) → Vect`, cujos mapas de restrição ortogonais definem o Laplaciano `L_F`. A holonomia em ciclos (`H_C ≠ I`) mede a obstrução dessa composição — exatamente o que a perda de cobordo audita e penaliza.
-
-### 5. Como os elos se conectam
-
-```
-ternário (GPTAQ/PT²/HESTIA)
-   ↓ projeção não-injetiva (perde informação, funtor aditivo)
-rotação (QOFT/Butterfly/Stiefel-Muon)
-   ↓ isomorfismo ortogonal (não perde; preserva energia hiperesférica)
-energia livre (KL + entropia; EP/EBT/Seely)
-   ↓ custo informacional da inferência aproximada
-feixe / categorias (Baez, Cruttwell, Gavranovic, Smithe, Schreiber, Barbero)
-   ↓ coerência da composição (Laplaciano, holonomia, cobordo)
-aprendizado (OPD + KL + perda de cobordo)
+```text
+ternário 2-trit (GPTAQ / HESTIA / Tequila C^inf / Lloyd-Max)
+   -> projeção discreta não-injetiva (perda aditiva em FinProb)
+rotação & spin (H_2048 / Butterfly SO(2)^k / Lie-Muon SO(64) / Spin(3)->SO(3))
+   -> isomorfismo ortogonal + equivariância Schur (perda intrínseca zero)
+fase & recobrimento (R -> S^1 / POCS / DPLL Tipo III / OAM gauge-invariante)
+   -> rastreamento sem wrap-around e separação irrotacional vs. rotacional
+energia & dissipação (F = E - T*H / D-LinOSS IMEX / Fisher EBM / cota de Tierno)
+   -> estabilidade espectral |lambda| <= 1 e custo físico limitado por H(A)
+categorias & feixes (Para/Lens RDC / Ames-Culbertson híbrido / Hodge + holonomia O3)
+   -> composição diferenciável, histerese Zenão-livre e R-index entre camadas
+aprendizagem (OPD + Pure-KL + L_sheaf / EqProp 2-fases / Storkey ONN)
 ```
 
-## Fontes formais principais
+---
 
-| Elo | Fonte | O que fornece |
+## Resultados empíricos e validação
+
+### Campanha Voltron 1.1 Mini (L4 24 GB e RTX 3050 4 GB)
+
+| Artefato | Regime | Tamanho | PPL (teste) | 24 tarefas (`temp=0`) | Coerência / Energia |
+| --- | --- | ---: | ---: | --- | --- |
+| `voltron-1.1-mini-clean-IQ4_XS.gguf` | GGUF IQ4_XS limpo | 1,15 GB | — | 22/24 (`llama.cpp`) | Referência externa |
+| `voltron_m6_g32_packed.pt` | 2-trit PTQ (`M6`, `H_2048`, `g32`) | 826 MB | 59,93 | 20/24 estrito · 21/24 sem · 8/8 Py | `SO(32)` 0,0732 · 9.571 mJ/tok (3050) |
+| `M6` + `voltron_qoft_l12_23_adapters.pt` | **Butterfly QOFT v5 + `L_sheaf`** | 826 MB + **0,89 MB** | **45,76** (L4) · 45,69 (local) | **20/24 estrito · 21/24 sem · 8/8 Py** | `SO(32)` **0,0708** · `O3` **0,0664** · **3.539 mJ/tok** (L4 Triton, 14,75 tok/s) |
+| `M6` + `Stiefel-Muon FP64` | Skewon `SO(64)` | 826 MB + 18,9 MB | 46,84 | 20/24 estrito | Recorde `test_KL` **0,2651** · Top-1 **72,9%** |
+
+### Suíte de rigor formal v6 + v7 (**18/18 testes falsificáveis aprovados**)
+
+- **v6 (`validate_unified_rigor_v6.py`, `T01-T12`, 12/12 PASS):** D-LinOSS IMEX com `dt_k` variável (`E_f/E_0`: `0,985 -> 0,0003`); Sistema Híbrido de Ames elimina wrap-around modular (`2 -> 0` inversões) e chattering (`3 -> 1`); POCS reduz erro L2 de fase 3-bit em **91,0%** (`0,225 -> 0,020`) e DPLL Tipo III trava em `0,0319 rad`; Hodge discreto (`ortho = 6,99e-17`, *R-index* `0,4717`) + contraexemplo OAM (`l_total = 0` com OAM `+0,5201`); Epistemic Speed Limit (`|Delta F - Sigma| = 1,03e-6`); mínima dissipação EBM (**-77,6%** `W_ex`); EqProp exato (`9,18e-9`); polar Tikhonov **C1** (`erro 0,479 -> 1e-6`, 479.000x); lente `Para`/RDC **C2** (`7,12e-9` vs. STE `1,00`); rotação trimodal HESTIA **C4** (`-59,7%` MSE); escala Lloyd-Max **C5**; momentum intrínseco em `so(b)` **C6**.
+- **v7 (`validate_spin_and_limitations_v7.py`, `T13-T18`, 6/6 PASS):** recobrimento duplo `Spin(3) ~= SU(2) -> SO(3)` (`3,4e-16`, `U(2pi) = -I_2` vs. `R(2pi) = +I_3`) e naturalidade Schur `O(3)` (`1,9e-16` vs. `1,080`); cadeia XY quântica de Pauli vs. Eq. 5 Bogoliubov (`2,8e-14`, gap em `h_c` = `9,8e-17`); cota de Tierno de Manohar 2026 (`H(A) = 2,913 <= E_Huff = 2,952 < 4,000`, `-26,2%`) e superioridade **130,1x** (8-bit) / **3,72x** (2-trit) sobre spikes; simulador bit-exato **ponto fixo `int16`** (`Q2.13` D-LinOSS 100% monotônico, erro `4,69e-4`; `Q3.12` Ames `0` inversões; ONN digital 16-estágios 5-bit: `N=25` Hebb `0,85` / Storkey `1,00`, `N=50` Hebb `0,45` / Storkey `0,80`); **Voltron 1.1 Mini real (24 camadas)** com Hodge ortogonal a `7,0e-17`, *R-index* real `0,4587` (`SO(32)`), `O2/O3` **3,8x menores** em 2-trit vs. 1-trit, e otimização `L17 -> L23` (`SO(64)^32`) com Lie-Muon C1+C6 (`0,000603`, `ortho = 4,2e-7`, `det = 1,000000`).
+
+---
+
+## Fontes formais principais (auditadas no texto integral)
+
+### Campanha Voltron v1–v5 (ternário, rotações, feixes, spin e categorias)
+
+| Pilar | Fontes primárias | Contribuição ao projeto |
 | --- | --- | --- |
-| Ternário / PTQ | GPTAQ (arXiv:2504.02692); PT²-LLM (arXiv:2510.03267); HESTIA (arXiv:2601.20745); Tequila (arXiv:2509.23809) | Calibração assimétrica, grade ternária, recozimento suave e reativação de zona morta |
-| Rotação / QOFT | QOFT/OFTv2 (arXiv:2506.19847); ButterflyQuant (arXiv:2509.09679); OSTQuant (ICLR 2025); PSOFT (arXiv:2505.11235); Stiefel-Muon/Skewon (arXiv:2608.06218) | Rotações ortogonais, Givens borboleta, subespaço principal e retração intrínseca |
-| Energia / aprendizado | Parrondo, Horowitz & Sagawa (Nature Physics 11, 2015); Still et al. (PRL 109, 2012); Scellier & Bengio (Front. Comput. Neurosci. 2017); Energy-Based Transformers (arXiv:2507.02092); LeCun et al. (2006) | Energia livre de não-equilíbrio, eficiência preditiva, equilíbrio com perturbação e contraste |
-| Categorias / feixes | Baez, Fritz & Leinster (arXiv:1106.1791); Cruttwell et al. (arXiv:2103.01931); Gavranovic et al. (arXiv:2402.15332); Smithe (arXiv:2109.04461, 2212.12538, 2306.17009); Schreiber & Waldorf (arXiv:0705.0452); Barbero et al. (arXiv:2206.08702); Grant & Wang (arXiv:2610.17117); Do Sheaf NNs Use Holonomy? (arXiv:2607.19514) | Funtor de perda de informação, lentes/`Para`, naturalidade, lentes bayesianas, transporte paralelo, Laplaciano de feixe e holonomia |
-| Coerência / OPD | Seely (arXiv:2511.11092); OPD (arXiv:2609.26708); QAD (arXiv:2601.20088) | Energia livre em codificação preditiva, treino on-policy do estudante quantizado |
-| Spin / `O(3)` | CGENN (arXiv:2305.11141); GATr (arXiv:2305.18415); revisão geométrica (arXiv:2610.30121) | Rotores `Spin(d)`, ação sanduíche e limites de escala |
+| Ternário / PTQ / QAT | GPTAQ (`arXiv:2504.02692`); PT²-LLM (`arXiv:2510.03267`); HESTIA (`arXiv:2601.20745`); Tequila (`arXiv:2509.23809`) | Calibração assimétrica, grade ternária, recozimento `C^inf` e reativação suave da zona morta |
+| Rotação / QOFT | QOFT/OFTv2 (`arXiv:2506.19847`); ButterflyQuant (`arXiv:2509.09679`); OSTQuant (ICLR 2025); PSOFT (`arXiv:2505.11235`); Stiefel-Muon/Skewon (`arXiv:2608.06218`) | Rotações `SO(d)`, borboleta de Givens, retração de Cayley e momentum na álgebra de Lie |
+| Spin / Equivariância `O(3)` | CGENN (`arXiv:2305.11141`, NeurIPS 2023 Oral); GATr (`arXiv:2305.18415`); Revisão Geométrica (`arXiv:2610.30121`) | Grupo `Spin(d)`, produto sanduíche em álgebra de Clifford e limites de escala |
+| Categorias / Feixes / OPD | Baez, Fritz & Leinster (`arXiv:1106.1791`); Cruttwell et al. (`arXiv:2103.01931`); Gavranović et al. (`arXiv:2402.15332`); Smithe (`2109.04461`, `2212.12538`, `2306.17009`); Schreiber & Waldorf (`0705.0452`); Barbero et al. (`2206.08702`); Do Sheaf NNs Use Holonomy? (`2607.19514`); Seely (`2511.11092`); OPD (`2609.26708`); QAD (`2601.20088`) | Funtor `FinProb`, lentes `Para`/RDC, naturalidade, lentes Bayesianas, transporte paralelo, Laplaciano de feixe, holonomia `O3` e treino on-policy |
 
-O documento canônico, com as 78+ referências, os resultados completos e as figuras, é [`docs/plano-geometrico-revisado.md`](docs/plano-geometrico-revisado.md).
+### Revisão de rigor v6–v7 (20/20 fontes verificadas integralmente no original)
 
-## Estrutura
+| Eixo | Fontes verificadas no texto completo | Equação / fato chave verificado |
+| --- | --- | --- |
+| Osciladores dissipativos e hardware self-timed | Boyer, Rusch & Rus, *D-LinOSS* (`arXiv:2505.12171v2`); Rajit Manohar, *Self-timed systems for energy-efficient computing* (*Phil. Trans. R. Soc. A* **384**(2315):20240512, 2026, CC-BY); Abernot, Azemard & Todri-Sanial (*Front. Neurosci.* **17**:1196796, 2023, PMC10308018) | IMEX `|lambda_i| = (1 + dt_i G_i)^(-1/2) <= 1` (`G=0` falha em memória); cota de Tierno `H(A) <= E(A) <= H(A)+K` e spikes `O(1/sqrt(n))` vs. digital `O(1/2^n)`; FPGA ONN 16 estágios (`22,5 deg`, 3/4/5-bit, teto 35 neurônios, Storkey > Hebb em Matlab HNN e empate em `N=25` FPGA) |
+| Energia, termodinâmica e aprendizagem local | Scellier & Bengio, *Equilibrium Propagation* (`arXiv:1602.05179v5`); Kubo, Delanois & Bazhenov, *Lifelong EP* (`arXiv:2508.14081v1`); Okanohara, *Epistemic Speed Limit* (`arXiv:2601.17607v2`); Hnybida & Verret, *Minimal-Dissipation EBM* (`arXiv:2510.03137v1`); Ma, Jin & Ai, *QPTs in CIMs: XY Model* (`arXiv:2512.23248v2`); Parrondo et al. (*Nat. Phys.* 2015); Still et al. (*PRL* 2012); EBT (`arXiv:2507.02092`) | Contraste de 2 fases EqProp sob Hessiana SPD; separação estrita entre `W_2` epistêmico (`Delta F = Sigma >= W_2^2/T`) e métrica de Fisher `zeta` (`viés MLE = <W_ex>`); `2512.23248v2` trata da cadeia XY **quântica de spin-1/2 de Pauli** (não XY clássico `S^1`) |
+| Sistemas híbridos e categorias | Aaron David Ames (*UCB/EECS-2006-165*, 2006); Culbertson, Gustafson, Koditschek & Stiller (`arXiv:1911.01267v2`); Shiebler, Gavranović & Wilson (`arXiv:2106.07032`) | Objetos híbridos discreto-contínuos e condição Zenão-livre; dupla categoria verticalmente cartesiana (spans e pushouts); categorias de aprendizado `Para`/RDC |
+| Recuperação de fase e sincronização | Masuyama et al., *RPU* (`arXiv:2002.05832`); Sato, Ono, Kamamoto & Sagayama (*DAFx-12*, sub. 66, 2012); Quatieri & Oppenheim (*IEEE Trans. ASSP-29*(6), 1981); Emami & Horowitz (*Stanford EE371 Lect. 17 CDR*, 2001); *DSP StackExchange Q#74147* (API v2.3, ref. M. Rice Sec. 10.1) | Unwrapping por derivadas; reconstrução POCS restrita à célula `Delta phi = 2pi/2^p`; fase mínima sem unwrapping; CDR PLL/DLL; dois PLLs separados (symbol timing Gardner antes de carrier phase, após coarse sync) |
+| Vórtices, OAM e Helmholtz-Hodge | Maliutina et al. (`arXiv:2610.40523v1`); Bahl et al. (`arXiv:2508.12973v1`); Liu et al. (`arXiv:2402.08167v1`); Razo-López et al. (`arXiv:2608.26445v1`) | OAM/SAM gauge-invariante (`L_z^inv = l + w*sigma`); *R-index* via Helmholtz-Hodge `F = f_IR + f_R` (isomorfo ao Hodge discreto de feixes); cancelamento de vórtices com OAM intrínseco não nulo; ambiguidade conjugada quando `H_1 = 0` |
+
+O documento técnico completo com todas as derivações, tabelas e figuras está em [`docs/plano-geometrico-revisado.md`](docs/plano-geometrico-revisado.md) (Seções 1–8).
+
+---
+
+## Estrutura do repositório
 
 ```text
 qualia-model/
 ├── README.md
-├── docs/plano-geometrico-revisado.md      # plano canônico v5 + assets
-├── figures/                               # 14 gráficos PNG/SVG da campanha
-├── model/
-│   ├── voltron-1.1-mini-clean-IQ4_XS.gguf # referência limpa (1,15 GB)
-│   ├── voltron_m6_g32_packed.pt           # M6 2-trit congelado (826 MB)
-│   └── voltron_qoft_l12_23_adapters.pt    # adaptador Butterfly v5 (0,89 MB)
+├── AGENTS.md                                # contrato, mapa, paredes e 3 exits (Harness Engineering)
+├── PROGRESS.md                              # estado vivo fora da janela de contexto
+├── docs/plano-geometrico-revisado.md        # plano canônico v5-v7 + Seção 8 (rigor + 20 fontes)
+├── figures/                                 # gráficos PNG/SVG da campanha (incl. v6 e v7)
+├── model/                                   # artefatos locais ignorados no git (M6 826 MB, adaptador 0,89 MB)
 └── trainer/
-    ├── src/                               # 12 módulos núcleo (ternário, rotações, feixes, Triton)
-    ├── voltron_src/                       # implementação LFM3 (HF)
-    ├── scripts/                           # 24 scripts de PTQ, QAT, QOFT, avaliação e plots
-    ├── cloud_job/                         # pacote OPD para Qualia Cloud + BudgetGuard
-    ├── data/                              # WikiText-2, splits e caches BF16
-    └── results/                           # 41 JSONs de baselines, ablações e auditoria
+    ├── src/
+    │   ├── balanced_ternary_2trit.py        # 2-trit Base-9 + escala adaptativa Lloyd-Max (C5)
+    │   ├── rotations_ternary.py             # H_2048, rotações trimodais HESTIA C^inf (C4)
+    │   ├── voltron_geometric_qat.py         # Cayley + HESTIA + Tequila C^inf Boltzmann (C2)
+    │   ├── voltron_v5_geometric.py          # Polar Tikhonov (C1), Lie-Muon so(b) (C6), Hodge+R-index (C3)
+    │   └── categorical_phase_hybrid.py      # D-LinOSS IMEX, Ames, DPLL, POCS, Hodge, OAM, Spin(3), XY, Manohar, FP16
+    ├── scripts/
+    │   ├── validate_unified_rigor_v6.py     # suíte reproduzível T01-T12 (12/12 PASS)
+    │   ├── validate_spin_and_limitations_v7.py # suíte reproduzível T13-T18 (6/6 PASS)
+    │   └── harness_gate.py                  # gate mecânico (sensores, paredes, self-test, trace JSONL)
+    ├── cloud_job/                           # pacote OPD para Qualia Cloud + BudgetGuard
+    └── results/                             # JSONs de baselines, ablações, auditoria e rigor v7
 ```
 
-## Modelos e resultados
-
-| Artefato | Regime | Tamanho | PPL (teste) | 24 tarefas | Energia |
-| --- | --- | ---: | ---: | --- | ---: |
-| `voltron-1.1-mini-clean-IQ4_XS.gguf` | GGUF IQ4_XS limpo | 1,15 GB | — | 22/24 (llama.cpp) | — |
-| `voltron_m6_g32_packed.pt` | 2-trit PTQ (`M6`) | 826 MB | 59,93 | 20/24 estrito · 21/24 sem | 9.571 mJ/tok (RTX 3050) |
-| `voltron_m6_g32_packed.pt` + adaptador | Butterfly QOFT v5 | 826 MB + 0,89 MB | **45,76** (L4) · 45,69 (local) | 20/24 estrito · 21/24 sem · 8/8 Python | **3.539 mJ/tok** (L4, Triton) |
-
-O adaptador v5 é o **campeão Pareto**: menor PPL, melhor `val_KL` (0,2151), melhor coerência de feixe (`SO(64)` 0,0684 · `SO(32)` 0,0708 · `O3` 0,0664) e 14,75 tok/s na L4. O `Stiefel-Muon` (18,9 MB) tem a maior fidelidade distribucional (`test_KL` 0,2651, Top-1 72,9%), e o `Cayley-HESTIA` (826 MB) é a variante sem adaptador.
+---
 
 ## Como reproduzir
+
+### 1. Validação completa de rigor formal v6 + v7 (18/18 testes, CPU/GPU, < 10 s)
+
+```bash
+python trainer/scripts/harness_gate.py  # executa 6 gates (UTF-8, paredes, C1-C6) + v6 (12/12) + v7 (6/6)
+python trainer/scripts/harness_gate.py --self-test  # prova que os sensores falham alto (exit 1)
+```
+
+### 2. Treino OPD-QOFT Butterfly + cobordo de feixe (Voltron 1.1 Mini)
 
 ```bash
 cd trainer
@@ -126,12 +135,12 @@ python run_with_qualia_compat.py cloud_job/run_cloud_v5_opd_sheaf_qoft.py \
   --results_dir results
 ```
 
-O treino é retomável a partir do adaptador existente; `--lowmem_corpus` reconstrói o corpus OPD para GPUs de 4 GB. A avaliação usa a bateria determinística de 24 tarefas (`temp=0`), PPL/KL no WikiText-2 held-out e NVML para energia.
+A avaliação usa a bateria determinística de 24 tarefas (`temp=0`), PPL/KL no WikiText-2 held-out e NVML (`mJ/tok`).
 
-## Limitações explícitas
+---
 
-- **Categorias não são lei física:** a estrutura de funtores/lentes organiza a composição, mas não determina constantes, não resolve otimização não-convexa e não modela custo de hardware.
-- **“Menos energia” não é aprendizado:** a energia elétrica só conta como ganho quando `D_KL` e as capacidades verificáveis são preservadas.
-- **O ternário não é 1-trit:** 2 trits (9 níveis) mantêm a capacidade; 1-trit puro colapsa (4/24, PPL 309).
-- **O ganho residual de hardware** exige um kernel nativo `BT2_0 + FWHT` no `llama.cpp`; o caminho atual em PyTorch/Triton ainda paga despacho por camada.
-- **O IQ4_XS de 1,15 GB** continua mais rápido e com mais tarefas no llama.cpp (22/24); o campeão v5 ganha em PPL e coerência, não em throughput bruto.
+## Limitações abertas e próximo passo verificável
+
+1. **Treino OPD-QOFT 24L completo na L4 com C1+C6 ativos:** `T17-T18` já validaram o Hodge discreto nas 24 camadas reais e a estabilidade de `Lie-Muon C1+C6` em `L17 -> L23` (`SO(64)^32`), mas o re-treino completo de 24 camadas na GPU NVIDIA L4 (~US$ 0,25) permanece como próximo experimento controlado para testar se `lie_momentum=True` + polar Tikhonov supera o recorde atual de `test_KL = 0,2651`.
+2. **Síntese RTL e kernel nativo `BT2_0 + FWHT` em `llama.cpp`:** `T16` provou que D-LinOSS IMEX, Ames e o ONN 16-estágios preservam estabilidade em aritmética inteira `int16` (`Q2.13`/`Q3.12`), mas falta a síntese física em FPGA/ASIC e o kernel C++/CUDA nativo `BT2_0 + FWHT` no `llama.cpp` (onde o `IQ4_XS` de 1,15 GB ainda lidera em throughput bruto e 22/24 tarefas).
+3. **Fronteiras estruturais (não extrapoláveis):** Teoria das Categorias organiza composição e invariantes, mas não resolve otimização não-convexa nem fixa constantes físicas; 1-trit puro continua abaixo do piso de capacidade (4/24, PPL 309); e a correspondência CIM/XY quântico (`arXiv:2512.23248v2`) pertence a substratos fotônicos/quânticos, não a camadas digitais autoregressivas.

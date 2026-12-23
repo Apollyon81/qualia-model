@@ -30,31 +30,43 @@ def encode_balanced_2trit(n_int: torch.Tensor) -> tuple[torch.Tensor, torch.Tens
 
 
 @torch.no_grad()
-def fit_optimal_alpha_2trit(w_grp: torch.Tensor, n_grid: int = 16) -> torch.Tensor:
+def fit_optimal_alpha_2trit(w_grp: torch.Tensor, n_grid: int = 16, max_lloyd_iters: int = 4) -> torch.Tensor:
     """Find per-row optimal scale alpha > 0 minimizing ||w_grp - alpha * clamp(round(w_grp/alpha), -4, 4)||_2^2.
+
+    Combines analytical 9-level Gaussian Lloyd-Max initialization (Max 1960: alpha_LM ~= 0.586 * sigma)
+    with a log-spaced clipping grid [0.25, 1.05] (covering leptokurtic heavy tails and sub-Gaussian
+    groups) followed by convergent Lloyd-Max fixed-point refinement (up to max_lloyd_iters steps).
 
     w_grp: [out_dim, g] float32
     Returns alpha: [out_dim] float32.
     """
     out_dim, g = w_grp.shape
     max_abs = w_grp.abs().amax(dim=-1, keepdim=True).clamp(min=1e-8)  # [out, 1]
+    rms = w_grp.pow(2).mean(dim=-1, keepdim=True).sqrt().clamp(min=1e-8)
     base_alpha = max_abs / 4.0
 
     best_err = torch.full((out_dim,), float("inf"), device=w_grp.device, dtype=torch.float32)
     best_alpha = base_alpha.squeeze(-1).clone()
 
-    # Grid over clipping ratios (optimal Gaussian clipping for 9 levels is ~0.60-0.85 of max)
-    for ratio in torch.linspace(0.45, 1.02, n_grid, device=w_grp.device):
-        a = (base_alpha * ratio).clamp(min=1e-8)
-        n = torch.round(w_grp / a).clamp(-4.0, 4.0)
-        # 1 exact least-squares refinement step for alpha given discrete assignments n
-        denom = (n * n).sum(dim=-1, keepdim=True).clamp(min=1.0)
-        a_opt = ((w_grp * n).sum(dim=-1, keepdim=True) / denom).abs().clamp(min=1e-8)
-        n2 = torch.round(w_grp / a_opt).clamp(-4.0, 4.0)
-        err = (w_grp - a_opt * n2).pow(2).sum(dim=-1)
+    # Candidate initial scales: analytical Lloyd-Max 9-level Gaussian optimal (0.586 * rms) + log-grid
+    ratios = torch.exp(torch.linspace(math.log(0.25), math.log(1.05), n_grid, device=w_grp.device))
+    candidates = [rms * 0.586] + [(base_alpha * r).clamp(min=1e-8) for r in ratios]
+
+    for a_init in candidates:
+        a = a_init.clamp(min=1e-8)
+        for _ in range(max(max_lloyd_iters, 1)):
+            n = torch.round(w_grp / a).clamp(-4.0, 4.0)
+            denom = (n * n).sum(dim=-1, keepdim=True).clamp(min=1.0)
+            a_new = ((w_grp * n).sum(dim=-1, keepdim=True) / denom).abs().clamp(min=1e-8)
+            if float(((a_new - a).abs() / a).max().item()) < 1e-4:
+                a = a_new
+                break
+            a = a_new
+        n_fin = torch.round(w_grp / a).clamp(-4.0, 4.0)
+        err = (w_grp - a * n_fin).pow(2).sum(dim=-1)
         better = err < best_err
         best_err = torch.where(better, err, best_err)
-        best_alpha = torch.where(better, a_opt.squeeze(-1), best_alpha)
+        best_alpha = torch.where(better, a.squeeze(-1), best_alpha)
 
     return best_alpha
 

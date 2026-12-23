@@ -1,0 +1,133 @@
+{
+  "all_pass": true,
+  "records": [
+    {
+      "test_id": "T13",
+      "pillar": "Spin(3)~=SU(2)->SO(3) + Schur O(3)",
+      "metric_name": "schur_naturality_err_vs_m_mix",
+      "before_val": 1.079963,
+      "after_val": 1.892e-16,
+      "passed": true,
+      "summary": "homo=3.4e-16, Z2=0.0e+00, U(2pi)=-I (1.7e-16), R(2pi)=+I (3.5e-16), Schur=1.9e-16 vs m-mix=1.080"
+    },
+    {
+      "test_id": "T14",
+      "pillar": "Quantum Pauli XY (2512.23248v2) vs Classical S^1",
+      "metric_name": "ed_vs_bogoliubov_err_and_gap_hc",
+      "before_val": 3.4968,
+      "after_val": 2.842e-14,
+      "passed": true,
+      "summary": "ED vs Bogoliubov err=2.8e-14, gap(hc)=9.8e-17, E0_q=-8.503 vs E0_cl=-12.000 (distinct models)"
+    },
+    {
+      "test_id": "T15",
+      "pillar": "Manohar (2026) Tierno Bound + Spike vs Digital",
+      "metric_name": "E_huffman_vs_E_balanced_and_spike_ratio",
+      "before_val": 4.0,
+      "after_val": 2.9523,
+      "passed": true,
+      "summary": "H(A)=2.913 <= E_huff=2.952 < E_bal=4.000 (-26.2%); 8b digital 130.1x better than 8-win spikes; 2-trit 3.72x better than 9-win spikes"
+    },
+    {
+      "test_id": "T16",
+      "pillar": "Fixed-Point int16 Hardware + 16-Stage FPGA ONN",
+      "metric_name": "fp_imex_err_ames_inv_onn_n50_storkey",
+      "before_val": 0.45,
+      "after_val": 0.8,
+      "passed": true,
+      "summary": "Q2.13 IMEX err=4.69e-04 (mono=1.000), Q3.12 Ames inv=0 mode=+1; ONN-16 5b N=25 Hebb=0.85/Stork=1.00, N=50 Hebb=0.45/Stork=0.80"
+    },
+    {
+      "test_id": "T17",
+      "pillar": "Real Voltron 1.1 Mini 24L Discrete Hodge Audit",
+      "metric_name": "so32_d_shear_and_hodge_r_1trit_vs_2trit",
+      "before_val": 0.0121,
+      "after_val": 0.0032,
+      "passed": true,
+      "summary": "24L real snaps: Hodge ortho=2.3e-17, R-index SO32(2t)=0.4587 / SO64(2t)=0.4538, D_shear O2 1t=0.0121 -> 2t=0.0032, O3_diff 1t=0.0189 -> 2t=0.0049"
+    },
+    {
+      "test_id": "T18",
+      "pillar": "Real Voltron L17->L23 GPU C1+C6 vs Legacy",
+      "metric_name": "so64x32_alignment_mse_dynamic_scale",
+      "before_val": 0.000604,
+      "after_val": 0.000603,
+      "passed": true,
+      "summary": "CUDA=False, init=0.00101, legacy=0.00060 vs Lie-C1C6=0.00060 (+0.08%), ortho=4.2e-07, det=1.000000, t=871.5ms"
+    }
+  ],
+  "raw": {
+    "t13": {
+      "max_functor_homomorphism_err": 3.3766115072321297e-16,
+      "max_z2_double_cover_err": 0.0,
+      "max_so3_ortho_err": 1.0571912151559565e-15,
+      "spinor_2pi_minus_I_err": 1.7319121124709866e-16,
+      "vector_2pi_plus_I_err": 3.463824224941973e-16,
+      "spinor_4pi_plus_I_err": 3.463824224941973e-16,
+      "schur_equivariant_naturality_err": 1.8919381302115894e-16,
+      "m_mixing_broken_naturality_err": 1.0799631470334468
+    },
+    "t14": {
+      "n_spins": 8.0,
+      "hilbert_dim": 256.0,
+      "max_ed_vs_bogoliubov_err": 2.842170943040401e-14,
+      "thermodynamic_gap_at_hc": 9.797174393178825e-17,
+      "finite_n_gap_h0p4": 0.02375595477509229,
+      "finite_n_gap_hc_1p0": 0.07405690357513173,
+      "finite_n_gap_h1p6": 1.2010211152444406,
+      "e0_quantum_pauli_at_hc": -8.5032196423173,
+      "e0_classical_s1_at_hc": -12.0,
+      "quantum_vs_classical_energy_gap": 3.4967803576827006
+    },
+    "t15": {
+      "action_entropy_H_A": 2.9125682398988597,
+      "E_huffman_async": 2.952294244127321,
+      "E_balanced_sync": 4.0,
+      "tierno_bound_holds": 1.0,
+      "async_bus_energy_saving_pct": 26.192643896816968,
+      "rmse_spike_8win": 0.14473861298540933,
+      "rmse_digital_8bit": 0.0011126807003694794,
+      "spike_to_digital_8_ratio": 130.08099532718333,
+      "rmse_2trit_9lvl": 0.03582685482785087,
+      "rmse_spike_9win": 0.13329184239422454,
+      "spike9_to_2trit_ratio": 3.720444985603562
+    },
+    "t16": {
+      "fp_imex_max_state_err_vs_f64": 0.0004689261521455823,
+      "fp_imex_monotone_rate": 1.0,
+      "fp_imex_final_energy_ratio": 0.0021551787853240968,
+      "fp_ames_wrap_inversions": 0.0,
+      "fp_ames_final_mode": 1.0,
+      "onn16_n25_5bit_hebb": 0.85,
+      "onn16_n25_5bit_storkey": 1.0,
+      "onn16_n50_5bit_hebb": 0.45,
+      "onn16_n50_5bit_storkey": 0.8,
+      "onn16_n50_3bit_storkey": 0.725
+    },
+    "t17": {
+      "n_layers": 24.0,
+      "t2_so64_hodge_r_index": 0.4538,
+      "t2_so32_hodge_r_index": 0.4587,
+      "t2_so64_hodge_ortho_err": 2.269e-17,
+      "t2_so32_d_shear_O2": 0.0032,
+      "t2_so32_holonomy_diff_O3": 0.0049,
+      "t1_so64_hodge_r_index": 0.4531,
+      "t1_so32_hodge_r_index": 0.4591,
+      "t1_so32_d_shear_O2": 0.0121,
+      "t1_so32_holonomy_diff_O3": 0.0189,
+      "bf16_so32_holonomy_ref_O3": 0.2716
+    },
+    "t18": {
+      "device_is_cuda": 0.0,
+      "init_loss": 0.0010066893883049488,
+      "legacy_euclid_final_loss": 0.0006037785788066685,
+      "lie_muon_final_loss": 0.0006032913806848228,
+      "loss_improvement_pct": 0.08069152151913696,
+      "legacy_ortho_err": 4.172325134277344e-07,
+      "lie_ortho_err": 4.172325134277344e-07,
+      "lie_min_det": 0.9999997041101177,
+      "legacy_elapsed_ms": 890.7928999979049,
+      "lie_elapsed_ms": 871.5453000040725
+    }
+  }
+}

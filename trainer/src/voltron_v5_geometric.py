@@ -40,17 +40,27 @@ from src.voltron_model import Lfm3Layer, apply_rope, make_causal_attn_mask
 # 1. Exact Closed-Form Stiefel-Muon ("Skewon", arXiv:2608.06218 Algorithm 1)
 # ---------------------------------------------------------------------------
 
-def _polar_sign_skew(N: torch.Tensor, method: str = "svd", ns_steps: int = 5, eps: float = 1e-7) -> torch.Tensor:
-    """Compute matrix sign / polar factor of a batched skew-symmetric matrix N [..., b, b].
+def _polar_sign_skew(
+    N: torch.Tensor,
+    method: str = "svd",
+    ns_steps: int = 5,
+    eps: float = 1e-7,
+    eps_rel: float = 1e-5,
+) -> torch.Tensor:
+    """Compute smooth, scale-invariant matrix polar factor of batched skew-symmetric N [..., b, b].
 
     Because N^T = -N, its exact polar factor U V^T is also skew-symmetric (up to floating point
     noise, which we remove with 0.5*(Y - Y^T)).
+
+    Uses C^infty Tikhonov spectral filtering S / sqrt(S^2 + (eps_rel * s_max)^2) instead of a
+    discontinuous singular-value hard threshold or a scale-dependent norm gate, ensuring exact
+    scale invariance polar(c * N) == polar(N) for c > 0 and ||Y||_2 <= 1.
     """
     orig_shape = N.shape
     b = orig_shape[-1]
     N_flat = N.reshape(-1, b, b).float()
 
-    # Handle near-zero blocks cleanly without amplifying numerical noise
+    # Handle exact-zero blocks cleanly without amplifying numerical noise
     norms = N_flat.flatten(1).norm(dim=-1)  # [K]
     active = norms > eps
     out = torch.zeros_like(N_flat)
@@ -60,11 +70,11 @@ def _polar_sign_skew(N: torch.Tensor, method: str = "svd", ns_steps: int = 5, ep
     Na = N_flat[active]
     if method == "svd":
         U, S, Vh = torch.linalg.svd(Na, full_matrices=False)
-        # Filter rank-deficient / near-zero singular directions to prevent noisy rotations
+        # Smooth, scale-invariant Tikhonov polar factor: sigma_i / sqrt(sigma_i^2 + (eps_rel * sigma_max)^2)
         s_max = S[:, :1].clamp(min=eps)
-        mask = (S > (1e-5 * s_max)).to(U.dtype)
-        # Soft ramp for tiny singular values near threshold
-        Y = torch.bmm(U * mask.unsqueeze(1), Vh)
+        reg = eps_rel * s_max
+        filt = S / torch.sqrt(S * S + reg * reg)
+        Y = torch.bmm(U * filt.unsqueeze(1), Vh)
     else:
         # 5-step Newton-Schulz Polar Express / Muon coefficients
         a, b_c, c = 3.4445, -4.7750, 2.0315
@@ -77,9 +87,7 @@ def _polar_sign_skew(N: torch.Tensor, method: str = "svd", ns_steps: int = 5, ep
 
     # Enforce strict skew-symmetry
     Y = 0.5 * (Y - Y.transpose(-1, -2))
-    # Smoothly damp tiny-norm gradients so near-stationary blocks don't oscillate
-    gate = (norms[active] / (norms[active] + 1e-4)).view(-1, 1, 1)
-    out[active] = Y * gate
+    out[active] = Y
     return out.reshape(orig_shape)
 
 
@@ -135,6 +143,7 @@ class StiefelMuonSO(torch.optim.Optimizer):
         weight_decay: float = 5e-2,
         polar_method: str = "svd",
         reortho_every: int = 8,
+        lie_momentum: bool = True,
     ):
         defaults = dict(
             lr=lr,
@@ -142,6 +151,7 @@ class StiefelMuonSO(torch.optim.Optimizer):
             weight_decay=weight_decay,
             polar_method=polar_method,
             reortho_every=reortho_every,
+            lie_momentum=lie_momentum,
         )
         super().__init__(params, defaults)
         self._step_count = 0
@@ -159,6 +169,7 @@ class StiefelMuonSO(torch.optim.Optimizer):
             wd = float(group["weight_decay"])
             pmethod = group["polar_method"]
             reortho_every = int(group["reortho_every"])
+            lie_momentum = bool(group["lie_momentum"])
 
             for p in group["params"]:
                 if p.grad is None:
@@ -169,11 +180,19 @@ class StiefelMuonSO(torch.optim.Optimizer):
                 if "momentum_buffer" not in state:
                     state["momentum_buffer"] = torch.zeros_like(R)
                 M = state["momentum_buffer"]
-                M.mul_(beta).add_(g)
 
-                # Skew Riemannian gradient N_t = 0.5 * (M R^T - R M^T)
-                MRt = torch.matmul(M, R.transpose(-1, -2))
-                N = 0.5 * (MRt - MRt.transpose(-1, -2))
+                if lie_momentum:
+                    # Intrinsic Lie-algebra momentum in so(b) (left-invariant parallel transport on SO(b)):
+                    # Omega_t = skew(g_t R_t^T),  M_t = beta * M_{t-1} + Omega_t in so(b)
+                    gRt = torch.matmul(g, R.transpose(-1, -2))
+                    omega = 0.5 * (gRt - gRt.transpose(-1, -2))
+                    M.mul_(beta).add_(omega)
+                    N = M.clone()
+                else:
+                    M.mul_(beta).add_(g)
+                    # Skew Riemannian gradient N_t = 0.5 * (M R^T - R M^T)
+                    MRt = torch.matmul(M, R.transpose(-1, -2))
+                    N = 0.5 * (MRt - MRt.transpose(-1, -2))
 
                 # Geodesic weight decay pulling R toward identity I (zero-distortion M6 prior)
                 if wd > 0.0:
@@ -736,18 +755,60 @@ def audit_so_sheaf_coherence_v5(
                 "excess_sheaf_coboundary": round(res_stu - res_ref, 4),
             })
 
-        # 2-step triangle holonomy defect O3: loop l -> l+1 -> l+2 -> l
+        # 2-step triangle holonomy defect O3 + Exact Discrete Helmholtz-Hodge & Generalized R-index
+        # (Bahl et al. arXiv:2508.12973v1 Eq. 8; simplicial complex of 1-hop + 2-hop edges & triangles)
+        from src.categorical_phase_hybrid import discrete_hodge_decomposition
+
         hol_ref_vals, hol_stu_vals, hol_diff_vals = [], [], []
+        R_ref_2_list, R_stu_2_list = [], []
         eye_k = torch.eye(k, dtype=torch.float32)
         for l in range(L - 2):
             R_ref_2, _, _, _ = kabsch_so_procrustes(Z_ref[l], Z_ref[l + 2])
             R_stu_2, _, _, _ = kabsch_so_procrustes(Z_stu[l], Z_stu[l + 2])
+            R_ref_2_list.append(R_ref_2)
+            R_stu_2_list.append(R_stu_2)
             # Parallel transport along l -> l+1 -> l+2 is R_{l->l+1} @ R_{l+1->l+2} (row-vector convention Z_l R = Z_{l+1})
             H_ref = R_ref_list[l] @ R_ref_list[l + 1] @ R_ref_2.T
             H_stu = R_stu_list[l] @ R_stu_list[l + 1] @ R_stu_2.T
             hol_ref_vals.append(float((H_ref - eye_k).norm().item() / math.sqrt(2.0 * k)))
             hol_stu_vals.append(float((H_stu - eye_k).norm().item() / math.sqrt(2.0 * k)))
             hol_diff_vals.append(float((H_stu - H_ref).norm().item() / math.sqrt(2.0 * k)))
+
+        # Build simplicial complex: V = {0..L-1}, E = (L-1) 1-hop edges + (L-2) 2-hop edges, F = (L-2) triangles
+        hodge_r_index = 0.0
+        hodge_grad_frac = 0.0
+        hodge_curl_frac = 0.0
+        hodge_ortho_err = 0.0
+        if L >= 3:
+            n_e1 = L - 1
+            n_e2 = L - 2
+            n_edges_tot = n_e1 + n_e2
+            B1 = torch.zeros(L, n_edges_tot, dtype=torch.float64)
+            B2 = torch.zeros(n_edges_tot, n_e2, dtype=torch.float64)
+            for l in range(n_e1):
+                B1[l, l] = -1.0
+                B1[l + 1, l] = +1.0
+            for l in range(n_e2):
+                e2_idx = n_e1 + l
+                B1[l, e2_idx] = -1.0
+                B1[l + 2, e2_idx] = +1.0
+                # Boundary of triangle (l, l+1, l+2): +e(l,l+1) + e(l+1,l+2) - e(l,l+2)
+                B2[l, l] = +1.0
+                B2[l + 1, l] = +1.0
+                B2[e2_idx, l] = -1.0
+            # Lie-algebra transport displacement 1-cochain omega_e = skew(R_stu @ R_ref^T) in so(k)
+            tri_i, tri_j = torch.triu_indices(k, k, offset=1)
+            omega_rows = []
+            for R_s, R_r in list(zip(R_stu_list, R_ref_list)) + list(zip(R_stu_2_list, R_ref_2_list)):
+                D_rot = R_s.double() @ R_r.double().T
+                skew_D = 0.5 * (D_rot - D_rot.T)
+                omega_rows.append(skew_D[tri_i, tri_j])
+            omega_mat = torch.stack(omega_rows, dim=0)  # [n_edges_tot, k*(k-1)/2]
+            hodge = discrete_hodge_decomposition(B1, B2, omega_mat)
+            hodge_r_index = hodge.r_index
+            hodge_grad_frac = hodge.grad_energy_frac
+            hodge_curl_frac = hodge.curl_energy_frac
+            hodge_ortho_err = hodge.orthogonality_error
 
         n_e = len(per_edge)
         return {
@@ -764,6 +825,10 @@ def audit_so_sheaf_coherence_v5(
             "mean_holonomy_ref_O3": round(sum(hol_ref_vals) / max(len(hol_ref_vals), 1), 4),
             "mean_holonomy_stu_O3": round(sum(hol_stu_vals) / max(len(hol_stu_vals), 1), 4),
             "mean_holonomy_diff_O3": round(sum(hol_diff_vals) / max(len(hol_diff_vals), 1), 4),
+            "hodge_r_index": round(hodge_r_index, 4),
+            "hodge_grad_energy_frac": round(hodge_grad_frac, 4),
+            "hodge_curl_energy_frac": round(hodge_curl_frac, 4),
+            "hodge_ortho_err": float(f"{hodge_ortho_err:.3e}"),
             "per_edge": per_edge,
         }
 

@@ -27,3 +27,7 @@ trainer_backups/
 .bg-logs/
 *.log
 *.tmp
+
+# Hybrid v2 local indexes (never commit or scan with batch_search)
+graphify-out/
+.context-mode/

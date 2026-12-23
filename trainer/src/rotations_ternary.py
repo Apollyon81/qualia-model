@@ -245,18 +245,24 @@ def optimize_trimodal_rotation(
     steps: int = 40,
     lr: float = 0.08,
     H_diag: Optional[torch.Tensor] = None,
+    use_hard_ste: bool = False,
+    tau_start: float = 0.5,
+    tau_end: float = 0.04,
 ) -> tuple[torch.Tensor, float, float]:
     """Optimize a block-diagonal orthogonal rotation Q in SO(b) to minimize ternary quantization error.
 
-    Minimizes sum_ij h_j * (W_rot_ij - alpha_g * q_ij)^2 with W_rot = W @ blkdiag(Q),
-    using straight-through gradients through TWN quantization and Cayley reparameterization.
-    Returns (Q [block_size, block_size] or [n_blocks, b, b], err_before, err_after).
+    Uses C^infty HESTIA Boltzmann relaxation over {-1, 0, +1} by default (use_hard_ste=False)
+    with temperature annealing tau_start -> tau_end, avoiding Cayley + Hard-STE discontinuity.
+    Returns (Q [n_blocks, b, b], err_before, err_after).
     """
     device = W.device
     Wf = W.float().detach()
     out_dim, in_dim = Wf.shape
     n_blocks = in_dim // block_size
     assert in_dim % block_size == 0
+    g = in_dim if (group_size <= 0 or group_size >= in_dim) else group_size
+    n_groups = in_dim // g
+    codebook = torch.tensor([-1.0, 0.0, 1.0], device=device, dtype=torch.float32)
 
     # Weighting per input column (diagonal Hessian proxy if provided)
     if H_diag is not None:
@@ -269,6 +275,21 @@ def optimize_trimodal_rotation(
         with torch.no_grad():
             w_q, _, _, _ = twn_quantize_group(w_rot, group_size=group_size, asymmetric=False, n_iter=2)
         diff = w_rot - w_q
+        if col_w is not None:
+            return (diff.pow(2) * col_w.unsqueeze(0)).mean()
+        return diff.pow(2).mean()
+
+    def _smooth_hestia_loss(w_rot: torch.Tensor, tau: float) -> torch.Tensor:
+        wg = w_rot.view(out_dim, n_groups, g)
+        with torch.no_grad():
+            _, _, alpha_g, _ = twn_quantize_group(w_rot, group_size=group_size, asymmetric=False, n_iter=2)
+        a = alpha_g.clamp(min=1e-6).unsqueeze(-1)
+        u = wg / a
+        diff_c = u.unsqueeze(-1) - codebook
+        probs = F.softmax(-(diff_c * diff_c) / (2.0 * max(tau, 1e-3)), dim=-1)
+        q_soft = (probs * codebook).sum(dim=-1)
+        w_soft = (q_soft * a).view(out_dim, in_dim)
+        diff = w_rot - w_soft
         if col_w is not None:
             return (diff.pow(2) * col_w.unsqueeze(0)).mean()
         return diff.pow(2).mean()
@@ -289,13 +310,19 @@ def optimize_trimodal_rotation(
         opt.zero_grad(set_to_none=True)
         Q = cayley_orthogonal(skew)
         w_rot = apply_block_orthogonal(Wf, Q, transpose=False)
-        loss = _quant_loss(w_rot)
+        if use_hard_ste:
+            loss = _quant_loss(w_rot)
+        else:
+            frac = step / max(steps - 1, 1)
+            tau = tau_start * ((tau_end / max(tau_start, 1e-6)) ** frac)
+            loss = _smooth_hestia_loss(w_rot, tau)
         loss.backward()
         opt.step()
-        lval = float(loss.item())
-        if lval < best_loss:
-            best_loss = lval
-            best_Q = Q.detach().clone()
+        with torch.no_grad():
+            lval = float(_quant_loss(w_rot.detach()).item())
+            if lval < best_loss:
+                best_loss = lval
+                best_Q = Q.detach().clone()
 
     return best_Q, err_before, best_loss
 

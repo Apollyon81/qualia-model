@@ -108,8 +108,11 @@ class CayleyHestiaBalanced2TritLinear(nn.Module):
             wq = (n_ste * a.unsqueeze(-1)).view(self.out_features, self.in_features)
             return wq
         else:
-            # HESTIA: differentiable Softmax expectation over {-4..+4} chunked over output rows (peak < 40 MB!)
-            tau = max(float(self.tau), 0.02)
+            # HESTIA: differentiable C^infty Softmax expectation over {-4..+4} chunked over output rows
+            tau_min = 0.02
+            tau = max(float(self.tau), tau_min)
+            # Smooth C^infty Tequila dead-zone weight vanishing continuously as tau -> tau_min
+            tequila_weight = self.tequila_lambda * max((tau - tau_min) / (1.0 - tau_min), 0.0)
             chunks = []
             row_chunk = 1024
             for r0 in range(0, self.out_features, row_chunk):
@@ -118,9 +121,10 @@ class CayleyHestiaBalanced2TritLinear(nn.Module):
                 diff = uc.unsqueeze(-1) - self.codebook  # [rc, G, g, 9]
                 probs = F.softmax(-(diff * diff) / (2.0 * tau), dim=-1)
                 n_soft_c = (probs * self.codebook).sum(dim=-1)
-                if self.tequila_lambda > 0.0 and tau > 0.04:
-                    near_zero = (uc.abs() < 0.5).to(uc.dtype)
-                    n_soft_c = n_soft_c + (self.tequila_lambda * tau) * near_zero * uc
+                if tequila_weight > 0.0:
+                    # Smooth Boltzmann zero-class probability p_tau(c=0 | u) replaces discontinuous |u|<0.5 step
+                    p_zero = probs[..., 4]
+                    n_soft_c = n_soft_c + tequila_weight * p_zero * uc
                 chunks.append(n_soft_c * a[r0:r1].unsqueeze(-1))
             wq = torch.cat(chunks, dim=0).view(self.out_features, self.in_features)
             return wq
