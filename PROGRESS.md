@@ -10,9 +10,15 @@ Estado persistente fora da janela de contexto (para retomada limpa por qualquer 
 - **Extensão v8 (`T19-T23`, 5/5 PASS, 23/23 total):** validados e implementados `PositiveOutputScale` (`diag(s>0)`, Xiaoyu Li et al. 2026 `arXiv:2610.12728`, `-74,1%` erro espectral e `1,7e-15` preservação angular), **Scale-Invariant CAGrad `K=2`** (`arXiv:2110.14048v2`, `-70,2%` em `f2`), **Margin-Gated FP32 `lm_head`** (`arXiv:2609.26621v1`, `46 -> 0` flips em `12,1%` dos tokens) e **OPQSpec Cosine+KL** (`arXiv:2612.16478v1`), empacotados no job 24L pronto para Qualia Cloud CPU/GPU (`trainer/cloud_job/run_cloud_v8_cagrad_margin_24l.py`).
 - **Harness mecânico (`trainer/scripts/harness_gate.py`):** 6 gates com falha barulhenta (`exit 1`), `--self-test` 4/4, `23/23` testes (`v6+v7+v8`) e trace JSONL em `trainer/results/harness_trace.jsonl`.
 
+- **Campanha v8 Integral 24L na NVIDIA A100-SXM4-80GB (`voltron_v8_a100_gpu.ipynb`, `run_a100_v8_integral_24l.py`, corpus estritamente disjunto `336×256`):**
+  - **Novo campeão absoluto (`v8_A100_24L_WarmV5_Butterfly_PosScale_w2`, `1,09M` params sobre `M6` congelado, `model/voltron_v8_a100_champion_24l_adapter.pt`, `2,24 MB`):** **`21/24` tarefas estritas** (supera `BF16` limpo `20/24`, zero regressões, `+1` em `math_2_linear`, `8/8` Python), held-out `KL = 0,2491` (recorde anterior `0,2651`), `Top-1 = 73,49%`, `PPL = 50,49` (abaixo de `BF16` `51,90`), **`SO(32) = 0,0633`** (`-10,6%` abaixo do gate `0,0708`), **`O3 = 0,0596`** (`-10,2%` abaixo do gate `0,0664`), Triton 2-trit `142/142` a **`18,32 tok/s`** na A100.
+  - **Ablação causal (`v8_A100_24L_WarmRun1_NormConv_FrozenAlpha`, `1,38M` params, `alpha_T` congelado):** preservou `8/8` Python (`20/24` Margin-Gated FP32 / `21/24` semântico) e estabeleceu o recorde absoluto de coerência de feixe (**`SO(32) = 0,0583`**, **`O3 = 0,0562`**).
+  - **Treino integral mutando `45,81M` escalas 2-trit `alpha_T` (`v8_A100_24L_FullIntegral_Alpha45M_Butterfly`, `47,19M` params, checkpoint empacotado standalone `model/voltron_v8_a100_integral_m6_packed.pt` 826,3 MB):** atingiu o menor `KL` held-out (**`0,2270`**) e maior `Top-1` (**`74,34%`**, `PPL = 49,82`), porém o desvio `±1,6%` em `alpha_T` degradou tarefas estritas para `18/24` (`code` `6/8`) e `O3` para `0,0690`, isolando causalmente a invariância da Energia Hiperesférica nas escalas 2-trit.
+  - **Margin-Gated FP32 `lm_head` (`tau = 0,25`):** eliminou **100% dos flips aritméticos `BF16`** no teste held-out nas 4 runs (`167–187 -> 0`). As únicas 3 falhas do campeão `21/24` (`math_4_percent`, `logic_1_order`, `math_6_arith_series`) são exatamente as 3 falhas do professor `BF16` limpo (`20/24`), indicando teto de destilação pura.
+
 ## Em andamento (`current`)
 
-- Pronto para o usuário disparar o treino completo de 24 camadas no plano de CPU do Qualia Cloud com `trainer/cloud_job/run_cloud_v8_cagrad_margin_24l.py` (repositório local e GitHub `Apollyon81/qualia-model` 100% alinhados).
+- Campanha integral 24L v8 concluída na NVIDIA A100-SXM4-80GB com `harness_gate.py` 6/6 PASS (`23/23`); próximo passo para cruzar `>= 22/24` estrito é destilação de professor mais forte ou RLVR com verificadores (sem contaminar o benchmark de 24 tarefas).
 
 ## Decisões vivas (`decisions`)
 

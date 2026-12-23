@@ -78,7 +78,9 @@ def check_no_temp_artifacts(repo_root: Path) -> tuple[bool, str]:
 
 def check_model_integrity_wall(model_dir: Path) -> tuple[bool, str]:
     base_pt = model_dir / "voltron_m6_g32_packed.pt"
-    adap_pt = model_dir / "voltron_qoft_l12_23_adapters.pt"
+    adap_pt = model_dir / "voltron_v8_a100_champion_24l_adapter.pt"
+    if not adap_pt.exists():
+        adap_pt = model_dir / "voltron_qoft_l12_23_adapters.pt"
     notes: list[str] = []
     if base_pt.exists():
         mb = base_pt.stat().st_size / (1024 * 1024)

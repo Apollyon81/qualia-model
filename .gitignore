@@ -1,8 +1,10 @@
-# Modelos e checkpoints (grandes; ficam fora do versionamento)
-model/
+# Modelos e checkpoints (grandes ficam fora; versiona apenas o adaptador campeão v8 de 2,24 MB)
+model/*
+!model/voltron_v8_a100_champion_24l_adapter.pt
 model_archive_*/
 *.gguf
 *.pt
+!model/voltron_v8_a100_champion_24l_adapter.pt
 *.pth
 *.safetensors
 *.bin

@@ -46,14 +46,19 @@ aprendizagem (OPD + Pure-KL + L_sheaf / EqProp 2-fases / Storkey ONN)
 
 ## Resultados empíricos e validação
 
-### Campanha Voltron 1.1 Mini (L4 24 GB e RTX 3050 4 GB)
+### Campanha Voltron 1.1 Mini (A100 80 GB, L4 24 GB e RTX 3050 4 GB)
 
 | Artefato | Regime | Tamanho | PPL (teste) | 24 tarefas (`temp=0`) | Coerência / Energia |
 | --- | --- | ---: | ---: | --- | --- |
 | `voltron-1.1-mini-clean-IQ4_XS.gguf` | GGUF IQ4_XS limpo | 1,15 GB | — | 22/24 (`llama.cpp`) | Referência externa |
+| `Akahsizrr/voltron-1.1-mini` (BF16 limpo) | Professor BF16 | 3,98 GB | 51,90 | 20/24 estrito · 21/24 sem · 8/8 Py | Referência (`KL = 0,0015`) |
 | `voltron_m6_g32_packed.pt` | 2-trit PTQ (`M6`, `H_2048`, `g32`) | 826 MB | 59,93 | 20/24 estrito · 21/24 sem · 8/8 Py | `SO(32)` 0,0732 · 9.571 mJ/tok (3050) |
-| `M6` + `voltron_qoft_l12_23_adapters.pt` | **Butterfly QOFT v5 + `L_sheaf`** | 826 MB + **0,89 MB** | **45,76** (L4) · 45,69 (local) | **20/24 estrito · 21/24 sem · 8/8 Py** | `SO(32)` **0,0708** · `O3` **0,0664** · **3.539 mJ/tok** (L4 Triton, 14,75 tok/s) |
-| `M6` + `Stiefel-Muon FP64` | Skewon `SO(64)` | 826 MB + 18,9 MB | 46,84 | 20/24 estrito | Recorde `test_KL` **0,2651** · Top-1 **72,9%** |
+| `M6` + `Butterfly QOFT v5` (L4) | Butterfly 24L (`op,w1,w3`) + `L_sheaf` | 826 MB + 0,89 MB | **45,76** (L4) | 20/24 estrito · 21/24 sem · 8/8 Py | `SO(32)` 0,0675 · `O3` 0,0615 · **3.539 mJ/tok** (L4 Triton, 14,75 tok/s) |
+| **`M6` + `voltron_v8_a100_champion_24l_adapter.pt`** | **v8 A100 24L (`op,w1,w3,w2` + `diag(s>0)` + `CAGrad K=2` + `OPQSpec`, `M6` congelado)** | 826 MB + **2,24 MB** | **50,49** (< BF16) | **21/24 estrito** (+1 vs. BF16, 0 perdas, **8/8 Py**) | **`KL` 0,2491** · **Top-1 73,49%** · **`SO(32)` 0,0633** · **`O3` 0,0596** · **18,32 tok/s** (A100 Triton) |
+| v8 Ablação `+Norms/ShortConv` (`alpha_T` congelado) | 24L + 48 RMSNorms + 18 ShortConv (1,38M) | 826 MB + 2,24 MB | 50,35 | 20/24 Margin-Gated · 8/8 Py | Recorde feixe: **`SO(32)` 0,0583** · **`O3` 0,0562** |
+| v8 Integral `+45,81M alpha_T` mutado | 47,19M params (muta escalas 2-trit) | 826 MB + 2,24 MB | 49,82 | 18/24 estrito · 6/8 Py | Menor `KL` (**0,2270**) e Top-1 (**74,34%**), mas degrada código e `O3` (0,0690) |
+
+- **Margin-Gated FP32 `lm_head` (`tau = 0,25`):** eliminou **100% dos flips aritméticos BF16** no WikiText-2 held-out em todas as 4 corridas A100 (`167–187 -> 0`). As únicas 3 falhas do campeão `21/24` (`math_4_percent`, `logic_1_order`, `math_6_arith_series`) são exatamente as 3 falhas do próprio professor BF16 (`20/24`).
 
 ### Suíte de rigor formal v6 + v7 (**18/18 testes falsificáveis aprovados**)
 
@@ -96,14 +101,14 @@ qualia-model/
 ├── AGENTS.md                                # contrato, mapa, paredes e 3 exits (Harness Engineering)
 ├── PROGRESS.md                              # estado vivo fora da janela de contexto
 ├── docs/plano-geometrico-revisado.md        # plano canônico v5-v7 + Seção 8 (rigor + 20 fontes)
-├── figures/                                 # gráficos PNG/SVG da campanha (incl. v6 e v7)
-├── model/                                   # artefatos locais ignorados no git (M6 826 MB, adaptador 0,89 MB)
+├── figures/                                 # gráficos PNG/SVG da campanha (v5, v6, v7 e v8 A100)
+├── model/                                   # voltron_v8_a100_champion_24l_adapter.pt (2,24 MB versionado); base M6 (826 MB) e GGUF limpo locais
 └── trainer/
     ├── src/
     │   ├── balanced_ternary_2trit.py        # 2-trit Base-9 + escala adaptativa Lloyd-Max (C5)
     │   ├── rotations_ternary.py             # H_2048, rotações trimodais HESTIA C^inf (C4)
     │   ├── voltron_geometric_qat.py         # Cayley + HESTIA + Tequila C^inf Boltzmann (C2)
-    │   ├── voltron_v5_geometric.py          # Polar Tikhonov (C1), Lie-Muon so(b) (C6), Hodge+R-index (C3)
+    │   ├── voltron_v5_geometric.py          # Polar Tikhonov (C1), Lie-Muon so(b) (C6), Hodge+R-index (C3), PosScale+CAGrad+MarginGate
     │   └── categorical_phase_hybrid.py      # D-LinOSS IMEX, Ames, DPLL, POCS, Hodge, OAM, Spin(3), XY, Manohar, FP16
     ├── scripts/
     │   ├── validate_unified_rigor_v6.py        # suíte reproduzível T01-T12 (12/12 PASS)
@@ -112,8 +117,9 @@ qualia-model/
     │   └── harness_gate.py                     # gate mecânico (6 gates, 23/23 testes, self-test, trace JSONL)
     ├── cloud_job/
     │   ├── run_cloud_v5_opd_sheaf_qoft.py      # campanha v5 L4 (Butterfly QOFT + cobordo)
-    │   └── run_cloud_v8_cagrad_margin_24l.py   # treino 24L pronto para Qualia Cloud CPU/GPU (diag(s>0)+CAGrad+OPQSpec)
-    └── results/                             # JSONs de baselines, ablações, auditoria e rigor v7
+    │   ├── run_cloud_v8_cagrad_margin_24l.py   # treino 24L Qualia Cloud CPU/GPU (diag(s>0)+CAGrad+OPQSpec)
+    │   └── run_a100_v8_integral_24l.py         # campanha integral 24L NVIDIA A100-SXM4-80GB (4 corridas + Triton + MarginGate)
+    └── results/                             # JSONs de baselines, ablações, auditoria, rigor v7/v8 e campanha A100
 ```
 
 ---

@@ -299,6 +299,22 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                         loaded += 1
         print(f"[resume] loaded {loaded} tensors from {args.init_adapter} (new PositiveOutputScale starts at identity s=1.0)", flush=True)
 
+    if args.cache_frozen_cpu_w and device.type == "cpu":
+        from src.balanced_ternary_2trit import BalancedTernary2TritLinear
+        n_cached = 0
+        for ql in qoft_layers:
+            for mod in ql.modules():
+                if isinstance(mod, BalancedTernary2TritLinear):
+                    w_cached = mod.dequantize(dtype).detach().contiguous()
+                    mod.register_buffer("q1_packed_T", None)
+                    mod.register_buffer("q2_packed_T", None)
+                    mod.register_buffer("alpha_T", None)
+                    mod._frozen_w_cache = w_cached
+                    mod.dequantize = (lambda dt, _w=w_cached: _w if _w.dtype == dt else _w.to(dt))
+                    n_cached += 1
+        gc.collect()
+        print(f"[cpu-opt] pre-cached {n_cached} frozen 2-trit projections in {dtype} (exact 0.0 diff, ~2.8x faster)", flush=True)
+
     # Load edge tensors either from compact cache (1 GB) or full safetensors
     edge_cache = os.path.join(args.cache_dir, "voltron_11_edge_tensors_bf16.pt")
     if os.path.exists(edge_cache):
@@ -338,7 +354,13 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
     opt = torch.optim.AdamW(trainable_params, lr=float(args.lr), weight_decay=float(args.weight_decay))
     total_steps = max(args.epochs * math.ceil(N / args.grad_accum), 1)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=total_steps, eta_min=float(args.lr) * 0.05)
-    guard = BudgetGuard(max_minutes=float(args.budget_minutes))
+    guard = BudgetGuard(
+        max_budget_usd=100.0,
+        gpu_hourly_rate_usd=0.0 if device.type == "cpu" else 0.94,
+        storage_budget_usd=0.0,
+        max_wall_minutes=float(args.budget_minutes),
+        t_start=time.perf_counter(),
+    )
 
     @torch.no_grad()
     def _eval_val() -> dict[str, float]:
@@ -363,18 +385,40 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
             "val_top1": top1_ok / max(Nv * Tv, 1),
         }
 
+    import qualia as _qualia
+    metrics_tbl = _qualia.table(
+        "voltron-v8-cpu-training-metrics",
+        title="Training metrics by step (v8 24L CPU)",
+    )
+
     v0 = _eval_val()
     print(f"[Ep 0] val_KL={v0['val_kl']:.4f} | val_PPL={v0['val_ppl']:.2f} | val_Top1={v0['val_top1']:.4f}", flush=True)
+    await metrics_tbl.write([{
+        "opt_step": 0,
+        "epoch": 0.0,
+        "train_loss_task": float("nan"),
+        "train_loss_sheaf": float("nan"),
+        "train_top1": float("nan"),
+        "cagrad_conflict": 0.0,
+        "val_kl": float(v0["val_kl"]),
+        "val_ppl": float(v0["val_ppl"]),
+        "val_top1": float(v0["val_top1"]),
+        "lr": float(args.lr),
+        "max_ortho_err": float(max(f.ortho_error() for f in all_frames)),
+    }])
     best_score = v0["val_kl"] - 0.5 * v0["val_top1"]
     best_params = [p.detach().cpu().clone() for p in trainable_params]
 
+    use_gckpt = bool(args.grad_ckpt) or (device.type == "cuda")
     n_params_tot = sum(p.numel() for p in trainable_params)
     history = []
+    opt_step = 0
     for ep in range(args.epochs):
         perm = torch.randperm(N)
         acc_g_task = torch.zeros(n_params_tot, device=device, dtype=torch.float32)
         acc_g_sheaf = torch.zeros(n_params_tot, device=device, dtype=torch.float32)
         acc_n = 0
+        acc_lt = acc_ls = acc_t1 = 0.0
         ep_metrics = {"loss_task": 0.0, "loss_sheaf": 0.0, "margin_loss": 0.0, "top1": 0.0, "conflicts": 0.0, "steps": 0}
 
         for step_i in tqdm(range(N), desc=f"v8-24L ep {ep+1}/{args.epochs}", leave=False):
@@ -384,7 +428,7 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                 break
             idx = int(perm[step_i].item())
             x_e = h_tr_emb[idx : idx + 1].to(device=device, dtype=dtype).requires_grad_(True)
-            h_f, stu_ckpts = _forward_layers_with_ckpts(qoft_layers, x_e, rope_tr, ckpt_set, use_grad_ckpt=(device.type == "cuda"))
+            h_f, stu_ckpts = _forward_layers_with_ckpts(qoft_layers, x_e, rope_tr, ckpt_set, use_grad_ckpt=use_gckpt)
             ref_ckpts = [teacher_ckpts[c][idx : idx + 1].to(device=device, dtype=dtype) for c in SHEAF_CKPT_LAYERS]
 
             loss_task, loss_sheaf, m = compute_opd_sheaf_cagrad_losses(
@@ -410,6 +454,9 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
             acc_g_task.add_(gt)
             acc_g_sheaf.add_(gs)
             acc_n += 1
+            acc_lt += float(m["loss_task"])
+            acc_ls += float(m["loss_sheaf"])
+            acc_t1 += float(m["top1_agree"])
             ep_metrics["loss_task"] += m["loss_task"]
             ep_metrics["loss_sheaf"] += m["loss_sheaf"]
             ep_metrics["margin_loss"] += m["margin_loss"]
@@ -419,18 +466,36 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
             if acc_n >= args.grad_accum or (step_i + 1 == N):
                 gt_mean = acc_g_task / acc_n
                 gs_mean = acc_g_sheaf / acc_n
+                conflict_val = 0.0
                 if args.cagrad_c > 0.0 and args.lambda_sheaf > 0.0:
                     d_comb, ca_info = cagrad_2task_combine(gt_mean, gs_mean, c=float(args.cagrad_c))
-                    ep_metrics["conflicts"] += ca_info["conflict"]
+                    conflict_val = float(ca_info["conflict"])
+                    ep_metrics["conflicts"] += conflict_val
                 else:
                     d_comb = gt_mean + gs_mean
                 opt.zero_grad(set_to_none=True)
                 _assign_flat_grad(trainable_params, d_comb)
                 torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
+                cur_lr = float(sched.get_last_lr()[0])
                 opt.step()
                 sched.step()
+                opt_step += 1
+                await metrics_tbl.write([{
+                    "opt_step": int(opt_step),
+                    "epoch": float(ep + (step_i + 1) / N),
+                    "train_loss_task": float(acc_lt / acc_n),
+                    "train_loss_sheaf": float(acc_ls / acc_n),
+                    "train_top1": float(acc_t1 / acc_n),
+                    "cagrad_conflict": float(conflict_val),
+                    "val_kl": float("nan"),
+                    "val_ppl": float("nan"),
+                    "val_top1": float("nan"),
+                    "lr": cur_lr,
+                    "max_ortho_err": float(max(f.ortho_error() for f in all_frames)),
+                }])
                 acc_g_task.zero_()
                 acc_g_sheaf.zero_()
+                acc_lt = acc_ls = acc_t1 = 0.0
                 acc_n = 0
 
         ve = _eval_val()
@@ -451,10 +516,38 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
             f"val_PPL={ve['val_ppl']:.2f} | val_Top1={ve['val_top1']:.4f}",
             flush=True,
         )
+        await metrics_tbl.write([{
+            "opt_step": int(opt_step),
+            "epoch": float(ep + 1),
+            "train_loss_task": float(rec["train_loss_task"]),
+            "train_loss_sheaf": float(rec["train_loss_sheaf"]),
+            "train_top1": float(rec["train_top1"]),
+            "cagrad_conflict": float(rec["cagrad_conflict_steps"]),
+            "val_kl": float(ve["val_kl"]),
+            "val_ppl": float(ve["val_ppl"]),
+            "val_top1": float(ve["val_top1"]),
+            "lr": float(sched.get_last_lr()[0]),
+            "max_ortho_err": float(max(f.ortho_error() for f in all_frames)),
+        }])
         score = ve["val_kl"] - 0.5 * ve["val_top1"]
         if score < best_score:
             best_score = score
             best_params = [p.detach().cpu().clone() for p in trainable_params]
+            _safe_save_adapter(
+                qoft_layers,
+                args.save_adapter,
+                {
+                    "base": args.m6_ckpt,
+                    "adapter_kind": "butterfly",
+                    "block_size": 64,
+                    "separate_w1_w3": True,
+                    "adapt_op": True,
+                    "adapt_w2": False,
+                    "use_positive_output_scale": bool(args.use_positive_output_scale),
+                    "epoch_saved": ep + 1,
+                    "val_metrics": ve,
+                },
+            )
 
     with torch.no_grad():
         for p, saved in zip(trainable_params, best_params):
@@ -510,13 +603,13 @@ def main() -> int:
     ap.add_argument("--weight_decay", type=float, default=1e-4)
     ap.add_argument("--grad_accum", type=int, default=4)
     ap.add_argument("--budget_minutes", type=float, default=120.0)
+    ap.add_argument("--cache_frozen_cpu_w", action="store_true", help="Pre-cache frozen 2-trit weights in CPU dtype (~2.8x faster, exact)")
+    ap.add_argument("--grad_ckpt", action="store_true", help="Enable gradient checkpointing on CPU (keeps RSS < 12 GiB)")
     args = ap.parse_args()
-
     if args.dry_run:
         rep = run_dry_run_24l_smoke()
         print("DRY_RUN_24L_OK:", json.dumps(rep, indent=2))
         return 0
-
     asyncio.run(run_full_24l_training(args))
     return 0
 
