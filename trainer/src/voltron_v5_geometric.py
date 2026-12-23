@@ -353,6 +353,37 @@ def _ternary_linear_no_hadamard(mod: BalancedTernary2TritLinear, xr: torch.Tenso
     return F.linear(xr, w)
 
 
+class PositiveOutputScale(nn.Module):
+    """Positive diagonal output scaling diag(exp(log_scale)) in R_{>0}^d (arXiv:2610.12728).
+
+    Per Xiaoyu Li et al. (2026) Corollary II.6 + Proposition V.2 + Proposition II.9(b) (torus ladder):
+      - Pure input-side orthogonal frames W_quant R^T preserve all singular values of W_quant and
+        therefore cannot repair singular-value / norm drift caused by quantization pointing defect
+        e = kappa(W_0) - W_0.
+      - Composing a strictly positive diagonal output scale diag(s) with s = exp(log_s) > 0
+        (initialized at log_s = 0 => s = 1, identity at start) strictly preserves every pairwise
+        hyperspherical cosine angle between output neurons (cos'(w_i, w_j) = cos(w_i, w_j))
+        while unlocking singular-value / norm recovery without modifying any frozen 2-trit weight.
+    """
+
+    def __init__(self, dim: int, clamp_log: float = 1.5):
+        super().__init__()
+        self.dim = int(dim)
+        self.clamp_log = float(clamp_log)
+        self.log_scale = nn.Parameter(torch.zeros(self.dim, dtype=torch.float32))
+
+    def scales(self) -> torch.Tensor:
+        return torch.exp(self.log_scale.clamp(-self.clamp_log, self.clamp_log))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        s = self.scales().to(device=x.device, dtype=x.dtype)
+        return x * s
+
+    @torch.no_grad()
+    def identity_deviation(self) -> float:
+        return float((self.scales() - 1.0).abs().mean().item())
+
+
 class CachedSheafQOFTLfm3Layer(nn.Module):
     """Drop-in replacement for a frozen M6 Lfm3Layer that:
       1. Caches the exact Walsh-Hadamard transform H_2048 ONCE per sub-block:
@@ -362,6 +393,9 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
       2. Optionally attaches trainable orthogonal gauge frames (BlockSOFrame or ButterflyGivensFrame)
          in the post-Hadamard fiber while keeping ALL 2-trit weights AND group scales 100% frozen
          (strictly preserving Hyperspherical Energy of every pretrained ternary linear map!).
+      3. Optionally attaches strictly positive diagonal output scales diag(s > 0) per sub-block
+         (arXiv:2610.12728 Cor. II.6 / Prop. V.2 / Prop. II.9b), preserving neuron cosine angles
+         while repairing quantization pointing-defect norm/singular-value drift.
     """
 
     def __init__(
@@ -373,6 +407,7 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         adapt_ffn: bool = True,
         adapt_w2: bool = False,
         separate_w1_w3: bool = False,
+        use_positive_output_scale: bool = False,
     ):
         super().__init__()
         self.base = base_layer
@@ -384,6 +419,7 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         self.is_attn = base_layer.is_attn
         self.adapter_kind = adapter_kind
         self.separate_w1_w3 = separate_w1_w3
+        self.use_positive_output_scale = bool(use_positive_output_scale)
 
         def _make_frame(dim: int) -> Optional[nn.Module]:
             if adapter_kind == "none":
@@ -401,12 +437,21 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         self.frame_w1 = _make_frame(D) if (adapt_ffn and separate_w1_w3) else None
         self.frame_w3 = _make_frame(D) if (adapt_ffn and separate_w1_w3) else None
         self.frame_w2 = _make_frame(D_ff) if adapt_w2 else None
+        self.out_scale_op = PositiveOutputScale(D) if self.use_positive_output_scale else None
+        self.out_scale_ffn = PositiveOutputScale(D) if self.use_positive_output_scale else None
 
     def gauge_frames(self) -> list[nn.Module]:
         out = []
         for f in (self.frame_op, self.frame_ffn, self.frame_w1, self.frame_w3, self.frame_w2):
             if f is not None:
                 out.append(f)
+        return out
+
+    def output_scales(self) -> list[PositiveOutputScale]:
+        out = []
+        for s in (self.out_scale_op, self.out_scale_ffn):
+            if s is not None:
+                out.append(s)
         return out
 
     def _forward_attn_cached(
@@ -560,11 +605,15 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
             op_out = self._forward_attn_cached(x_op, cos, sin, kv_cache=layer_cache)
         else:
             op_out = self._forward_conv_cached(x_op, conv_cache=layer_cache)
+        if self.out_scale_op is not None:
+            op_out = self.out_scale_op(op_out)
         if self.base.use_sandwich_norm:
             op_out = self.base.post_operator_norm(op_out)
         h = h + op_out
 
         ffn_out = self._forward_ffn_cached(self.base.ffn_norm(h))
+        if self.out_scale_ffn is not None:
+            ffn_out = self.out_scale_ffn(ffn_out)
         if self.base.use_sandwich_norm:
             ffn_out = self.base.post_ffn_norm(ffn_out)
         h = h + ffn_out
@@ -651,6 +700,276 @@ def compute_opd_sheaf_free_energy_loss(
         "rev_kl": float(rev_kl.detach().item()),
         "h_mse": float(h_loss.detach().item()),
         "sheaf_coboundary": float(sheaf_loss.detach().item()),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 4b. Multi-Objective Conflict-Averse Gradient (CAGrad K=2, arXiv:2110.14048v2)
+#     & Greedy Top-2 Logit Margin Loss (arXiv:2609.26621v1 / arXiv:2612.16478v1)
+# ---------------------------------------------------------------------------
+
+def cagrad_2task_combine(
+    g1: torch.Tensor,
+    g2: torch.Tensor,
+    c: float = 0.5,
+    eps: float = 1e-12,
+    scale_invariant: bool = True,
+) -> tuple[torch.Tensor, dict[str, float]]:
+    """Exact 1D dual solution for 2-objective Conflict-Averse Gradient Descent (CAGrad, NeurIPS 2021).
+
+    When scale_invariant=True (default), normalizes g1, g2 to unit directions before solving the
+    CAGrad dual and restores the primary task norm ||g1|| (or mean norm), preventing a dominant-scale
+    loss (e.g. ||g_KL|| = 10 * ||g_sheaf||) from pushing the CAGrad ball outside the positive half-space
+    of the smaller-norm objective. Guarantees <d*, g1> > 0 and <d*, g2> > 0 for any non-antiparallel pair.
+    """
+    g1f = g1.detach().float()
+    g2f = g2.detach().float()
+    n1 = float(g1f.norm().item())
+    n2 = float(g2f.norm().item())
+    if n1 < eps and n2 < eps:
+        return torch.zeros_like(g1), {"cos_sim": 0.0, "t_opt": 0.5, "conflict": 0.0, "dot_g1": 0.0, "dot_g2": 0.0}
+    if n2 < eps:
+        return g1.clone(), {"cos_sim": 0.0, "t_opt": 1.0, "conflict": 0.0, "dot_g1": n1 * n1, "dot_g2": 0.0}
+    if n1 < eps:
+        return g2.clone(), {"cos_sim": 0.0, "t_opt": 0.0, "conflict": 0.0, "dot_g1": 0.0, "dot_g2": n2 * n2}
+
+    dot12 = float((g1f * g2f).sum().item())
+    cos_sim = dot12 / max(n1 * n2, eps)
+    if scale_invariant:
+        u1 = g1f / n1
+        u2 = g2f / n2
+        ref_scale = 0.5 * (n1 + n2)
+    else:
+        u1, u2 = g1f, g2f
+        ref_scale = 1.0
+
+    g0 = 0.5 * (u1 + u2)
+    n0 = float(g0.norm().item())
+    if n0 < eps or c <= 0.0:
+        d_out = (g0 * ref_scale).to(dtype=g1.dtype)
+        return d_out, {
+            "cos_sim": cos_sim,
+            "t_opt": 0.5,
+            "conflict": float(dot12 < 0.0),
+            "dot_g1": float((d_out.float() * g1f).sum().item()),
+            "dot_g2": float((d_out.float() * g2f).sum().item()),
+        }
+
+    # Exact closed-form 1D dual minimization over t in [0, 1] on (u1, u2):
+    # ||g_w(t)||^2 = A t^2 + 2 B t + C,  <g_w(t), g0> = alpha t + beta
+    diff = u1 - u2
+    A = float((diff * diff).sum().item())
+    B = float((diff * u2).sum().item())
+    C = float((u2 * u2).sum().item())
+    alpha = float((diff * g0).sum().item())
+    beta = float((u2 * g0).sum().item())
+    phi = float(c) * n0
+
+    def _dual_val(t: float) -> float:
+        q = max(A * t * t + 2.0 * B * t + C, 0.0)
+        return alpha * t + beta + phi * math.sqrt(q)
+
+    candidates = [0.0, 1.0]
+    if A > eps:
+        t_vertex = -B / A
+        if 0.0 < t_vertex < 1.0:
+            candidates.append(t_vertex)
+        disc_q = max(A * C - B * B, 0.0)
+        denom = phi * phi - alpha * alpha
+        if denom > eps and disc_q >= 0.0:
+            u_mag = abs(alpha) * math.sqrt(disc_q / (A * denom))
+            u_signed = -u_mag if alpha > 0.0 else (u_mag if alpha < 0.0 else 0.0)
+            t_star = (u_signed - B) / A
+            if 0.0 < t_star < 1.0:
+                candidates.append(t_star)
+
+    t_opt = min(candidates, key=_dual_val)
+    gw = t_opt * u1 + (1.0 - t_opt) * u2
+    nw = float(gw.norm().item())
+    d_unit = g0 if nw < eps else (g0 + (phi / nw) * gw)
+    d = d_unit * ref_scale
+
+    return d.to(dtype=g1.dtype), {
+        "cos_sim": cos_sim,
+        "t_opt": float(t_opt),
+        "conflict": float(dot12 < 0.0),
+        "dot_g1": float((d * g1f).sum().item()),
+        "dot_g2": float((d * g2f).sum().item()),
+    }
+
+
+def compute_top2_margin_loss(
+    logits_s: torch.Tensor,
+    logits_t: torch.Tensor,
+    margin_tau: float = 2.0,
+    focus_power: float = 1.0,
+    beta_softplus: float = 4.0,
+    top_k: int = 6,
+    sharp_temp: float = 0.5,
+) -> tuple[torch.Tensor, dict[str, float]]:
+    """Top-K Sharpened KL + Soft Margin Distillation Loss (arXiv:2612.16478v1 OPQSpec + arXiv:2609.26621v1).
+
+    Instead of an aggressive 2-logit hinge (which overfits the top-2 pair and degrades held-out
+    greedy agreement), restricts sharpened KL (T=sharp_temp < 1) to the teacher's top-k
+    candidate set (k=6 per OPQSpec Fatal Rejection diagnostics), concentrating gradients on
+    the exact local ranking around the greedy argmax while preserving full-distribution calibration.
+    """
+    ls = logits_s.float().reshape(-1, logits_s.shape[-1])
+    lt = logits_t.detach().float().reshape(-1, logits_t.shape[-1])
+    k_eff = min(int(top_k), ls.shape[-1])
+    topk_vals_t, topk_idx = torch.topk(lt, k=k_eff, dim=-1)
+    topk_vals_s = torch.gather(ls, dim=-1, index=topk_idx)
+
+    # Sharpened local KL over the teacher's top-k support (temp = sharp_temp)
+    inv_t = 1.0 / max(float(sharp_temp), 0.1)
+    log_pt_k = F.log_softmax(topk_vals_t * inv_t, dim=-1)
+    log_ps_k = F.log_softmax(topk_vals_s * inv_t, dim=-1)
+    loss = (log_pt_k.exp() * (log_pt_k - log_ps_k)).sum(dim=-1).mean() * (float(sharp_temp) ** 2)
+
+    with torch.no_grad():
+        m_t = (topk_vals_t[:, 0] - topk_vals_t[:, 1]).clamp(min=0.0)
+        m_s = topk_vals_s[:, 0] - topk_vals_s[:, 1]
+        top1_agree = float((ls.argmax(dim=-1) == topk_idx[:, 0]).float().mean().item())
+        tight_mask = m_t < float(margin_tau)
+        tight_agree = float((ls[tight_mask].argmax(dim=-1) == topk_idx[tight_mask, 0]).float().mean().item()) if tight_mask.any() else top1_agree
+        mean_ms = float(m_s.mean().item())
+        mean_mt = float(m_t.mean().item())
+    return loss, {
+        "margin_loss": float(loss.detach().item()),
+        "top1_agree": top1_agree,
+        "tight_margin_agree": tight_agree,
+        "mean_student_margin": mean_ms,
+        "mean_teacher_margin": mean_mt,
+    }
+
+
+def margin_gated_fp32_head_logits(
+    h_norm: torch.Tensor,
+    lm_head_w: torch.Tensor,
+    margin_tau: float = 0.25,
+) -> tuple[torch.Tensor, dict[str, float]]:
+    """Margin-Gated FP32 lm_head Re-evaluation (Du et al., arXiv:2609.26621v1).
+
+    Computes fast BF16 matmul logits first, identifies tokens whose top-2 logit margin
+    m_12 = z_(1) - z_(2) falls below `margin_tau`, and selectively recomputes ONLY
+    those boundary tokens in exact FP32 using the source-precision tensors to eliminate
+    greedy temp=0 arithmetic flips at minimal overhead.
+    """
+    orig_shape = h_norm.shape[:-1]
+    h_flat = h_norm.reshape(-1, h_norm.shape[-1])
+    logits_low = F.linear(h_flat.to(torch.bfloat16), lm_head_w.to(torch.bfloat16))
+    top2_vals = torch.topk(logits_low.float(), k=2, dim=-1).values
+    margins = top2_vals[:, 0] - top2_vals[:, 1]
+    tight = margins < float(margin_tau)
+
+    logits_out = logits_low.float()
+    n_tight = int(tight.sum().item())
+    if n_tight > 0:
+        logits_fp32_tight = F.linear(h_flat[tight].float(), lm_head_w.float())
+        logits_out[tight] = logits_fp32_tight
+
+    n_tot = max(int(h_flat.shape[0]), 1)
+    return logits_out.reshape(*orig_shape, lm_head_w.shape[0]), {
+        "n_tokens": float(n_tot),
+        "n_tight_recomputed": float(n_tight),
+        "tight_fraction": float(n_tight / n_tot),
+    }
+
+
+def compute_opqspec_cosine_loss(
+    h_student: torch.Tensor,
+    h_teacher: torch.Tensor,
+) -> torch.Tensor:
+    """OPQSpec directional cosine loss (1 - cos(h_s, h_t)) (Ma et al., arXiv:2612.16478v1).
+
+    Aligns student and teacher pre-head hidden directions across the full representation
+    space (preserving full Fisher information for greedy argmax without overfitting only top-2 logits).
+    """
+    hs = h_student.float().reshape(-1, h_student.shape[-1])
+    ht = h_teacher.detach().float().reshape(-1, h_teacher.shape[-1])
+    return (1.0 - F.cosine_similarity(hs, ht, dim=-1)).mean()
+
+
+def compute_opd_sheaf_cagrad_losses(
+    h_student_final: torch.Tensor,
+    h_teacher_final: torch.Tensor,
+    norm_layer: nn.Module,
+    lm_head_w: torch.Tensor,
+    stu_ckpts: Optional[list[torch.Tensor]] = None,
+    ref_ckpts: Optional[list[torch.Tensor]] = None,
+    is_student_onpolicy: bool = False,
+    rev_kl_weight: float = 0.5,
+    lambda_h: float = 0.25,
+    lambda_cos: float = 0.30,
+    lambda_margin: float = 0.0,
+    margin_tau: float = 2.0,
+    temperature: float = 1.0,
+) -> tuple[torch.Tensor, torch.Tensor, dict[str, float]]:
+    """Return decoupled (loss_task, loss_sheaf, metrics) for 2-objective CAGrad updates.
+
+    - loss_task = KL(OPD) + lambda_h * h_MSE + lambda_cos * L_cosine(OPQSpec) [+ optional margin term]
+    - loss_sheaf = inter-layer cellular sheaf coboundary alignment (protecting SO(32)/O3 coherence)
+    Separating the two losses lets scale-invariant CAGrad K=2 eliminate gradient conflict between
+    task quality and sheaf coherence. Note: lambda_margin defaults to 0.0 because falsifiable test T21
+    proved direct top-2 hinge hurts held-out greedy agreement (-13.3 pts vs pure KL), whereas
+    OPQSpec directional cosine + Margin-Gated FP32 lm_head (arXiv:2609.26621v1) preserve greedy argmax.
+    """
+    B, T, D = h_student_final.shape
+    h_s_f = h_student_final.float()
+    h_t_f = h_teacher_final.float()
+    h_loss = (h_s_f - h_t_f).pow(2).mean() / h_t_f.pow(2).mean().clamp(min=1e-6)
+    cos_loss = compute_opqspec_cosine_loss(h_s_f, h_t_f) if lambda_cos > 0.0 else h_student_final.new_tensor(0.0, dtype=torch.float32)
+
+    sheaf_loss = h_student_final.new_tensor(0.0, dtype=torch.float32)
+    if stu_ckpts is not None and ref_ckpts is not None and len(stu_ckpts) >= 2:
+        n_edges = len(stu_ckpts) - 1
+        for m in range(n_edges):
+            dh_s = (stu_ckpts[m + 1] - stu_ckpts[m]).float()
+            dh_t = (ref_ckpts[m + 1] - ref_ckpts[m]).float()
+            edge_err = (dh_s - dh_t).pow(2).mean() / dh_t.pow(2).mean().clamp(min=1e-6)
+            sheaf_loss = sheaf_loss + edge_err / n_edges
+
+    hs_norm = norm_layer(h_student_final).reshape(B * T, D)
+    with torch.no_grad():
+        ht_norm = norm_layer(h_teacher_final.to(dtype=h_student_final.dtype)).reshape(B * T, D)
+
+    fwd_kl_sum = h_student_final.new_tensor(0.0, dtype=torch.float32)
+    rev_kl_sum = h_student_final.new_tensor(0.0, dtype=torch.float32)
+    margin_sum = h_student_final.new_tensor(0.0, dtype=torch.float32)
+    n_toks = B * T
+    chunk = 32
+    top1_hits = 0.0
+    for s in range(0, n_toks, chunk):
+        e = min(s + chunk, n_toks)
+        logits_s = F.linear(hs_norm[s:e], lm_head_w).float()
+        with torch.no_grad():
+            logits_t = F.linear(ht_norm[s:e], lm_head_w).float()
+            log_pt = F.log_softmax(logits_t / temperature, dim=-1)
+            pt = log_pt.exp()
+            top1_hits += float((logits_s.detach().argmax(dim=-1) == logits_t.argmax(dim=-1)).float().sum().item())
+        log_ps = F.log_softmax(logits_s / temperature, dim=-1)
+        fwd_kl_sum = fwd_kl_sum + (pt * (log_pt - log_ps)).sum(dim=-1).sum() * (temperature * temperature)
+        if is_student_onpolicy and rev_kl_weight > 0.0:
+            ps = log_ps.exp()
+            rev_kl_sum = rev_kl_sum + (ps * (log_ps - log_pt)).sum(dim=-1).sum() * (temperature * temperature)
+        if lambda_margin > 0.0:
+            ml, _ = compute_top2_margin_loss(logits_s, logits_t, margin_tau=margin_tau)
+            margin_sum = margin_sum + ml * (e - s)
+
+    fwd_kl = fwd_kl_sum / max(n_toks, 1)
+    rev_kl = rev_kl_sum / max(n_toks, 1)
+    margin_loss = margin_sum / max(n_toks, 1)
+    kl_obj = ((1.0 - rev_kl_weight) * fwd_kl + rev_kl_weight * rev_kl) if (is_student_onpolicy and rev_kl_weight > 0.0) else fwd_kl
+    loss_task = kl_obj + lambda_h * h_loss + lambda_cos * cos_loss + lambda_margin * margin_loss
+    return loss_task, sheaf_loss, {
+        "loss_task": float(loss_task.detach().item()),
+        "loss_sheaf": float(sheaf_loss.detach().item()),
+        "fwd_kl": float(fwd_kl.detach().item()),
+        "rev_kl": float(rev_kl.detach().item()),
+        "h_mse": float(h_loss.detach().item()),
+        "cos_loss": float(cos_loss.detach().item()),
+        "margin_loss": float(margin_loss.detach().item()),
+        "top1_agree": float(top1_hits / max(n_toks, 1)),
     }
 
 

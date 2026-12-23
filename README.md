@@ -82,8 +82,9 @@ aprendizagem (OPD + Pure-KL + L_sheaf / EqProp 2-fases / Storkey ONN)
 | Sistemas híbridos e categorias | Aaron David Ames (*UCB/EECS-2006-165*, 2006); Culbertson, Gustafson, Koditschek & Stiller (`arXiv:1911.01267v2`); Shiebler, Gavranović & Wilson (`arXiv:2106.07032`) | Objetos híbridos discreto-contínuos e condição Zenão-livre; dupla categoria verticalmente cartesiana (spans e pushouts); categorias de aprendizado `Para`/RDC |
 | Recuperação de fase e sincronização | Masuyama et al., *RPU* (`arXiv:2002.05832`); Sato, Ono, Kamamoto & Sagayama (*DAFx-12*, sub. 66, 2012); Quatieri & Oppenheim (*IEEE Trans. ASSP-29*(6), 1981); Emami & Horowitz (*Stanford EE371 Lect. 17 CDR*, 2001); *DSP StackExchange Q#74147* (API v2.3, ref. M. Rice Sec. 10.1) | Unwrapping por derivadas; reconstrução POCS restrita à célula `Delta phi = 2pi/2^p`; fase mínima sem unwrapping; CDR PLL/DLL; dois PLLs separados (symbol timing Gardner antes de carrier phase, após coarse sync) |
 | Vórtices, OAM e Helmholtz-Hodge | Maliutina et al. (`arXiv:2610.40523v1`); Bahl et al. (`arXiv:2508.12973v1`); Liu et al. (`arXiv:2402.08167v1`); Razo-López et al. (`arXiv:2608.26445v1`) | OAM/SAM gauge-invariante (`L_z^inv = l + w*sigma`); *R-index* via Helmholtz-Hodge `F = f_IR + f_R` (isomorfo ao Hodge discreto de feixes); cancelamento de vórtices com OAM intrínseco não nulo; ambiguidade conjugada quando `H_1 = 0` |
+| PEFT categórico, conflito multiobjetivo e decodificação greedy (`v8`) | Xiaoyu Li, Sha, Yang & Shi (*A Categorical Atlas of PEFT*, `arXiv:2610.12728`, Out 2026); Bo Liu et al. (*CAGrad*, NeurIPS 2021, `arXiv:2110.14048v2`); Du et al. (*Greedy Decoding Is Not Precision-Invariant*, `arXiv:2609.26621v1`, Set 2026); Ma et al. (*OPQSpec*, `arXiv:2612.16478v1`, Dez 2026) | Prop. V.2 (defeito de apontamento de quantização) + Cor. II.6 (rotações puras não alteram valores singulares) + Prop. II.9(b) (`diag(s>0)` preserva ângulos a `1,7e-15` e reduz erro espectral em `-74,1%` em `T19`); Scale-Invariant CAGrad `K=2` elimina conflito de gradiente e corta `f2` em `-70,2%` (`T20`); `Margin-Gated FP32 lm_head` zera flips BF16 (`46 -> 0` tocando `12,1%` dos tokens em `T21`) + OPQSpec cosseno reduz KL (`0,0256 -> 0,0249`, com controle negativo confirmando que hinge top-2 no treino degrada `top1`) |
 
-O documento técnico completo com todas as derivações, tabelas e figuras está em [`docs/plano-geometrico-revisado.md`](docs/plano-geometrico-revisado.md) (Seções 1–8).
+O documento técnico completo com todas as derivações, tabelas e figuras está em [`docs/plano-geometrico-revisado.md`](docs/plano-geometrico-revisado.md) (Seções 1–8.6).
 
 ---
 
@@ -105,10 +106,13 @@ qualia-model/
     │   ├── voltron_v5_geometric.py          # Polar Tikhonov (C1), Lie-Muon so(b) (C6), Hodge+R-index (C3)
     │   └── categorical_phase_hybrid.py      # D-LinOSS IMEX, Ames, DPLL, POCS, Hodge, OAM, Spin(3), XY, Manohar, FP16
     ├── scripts/
-    │   ├── validate_unified_rigor_v6.py     # suíte reproduzível T01-T12 (12/12 PASS)
+    │   ├── validate_unified_rigor_v6.py        # suíte reproduzível T01-T12 (12/12 PASS)
     │   ├── validate_spin_and_limitations_v7.py # suíte reproduzível T13-T18 (6/6 PASS)
-    │   └── harness_gate.py                  # gate mecânico (sensores, paredes, self-test, trace JSONL)
-    ├── cloud_job/                           # pacote OPD para Qualia Cloud + BudgetGuard
+    │   ├── validate_v8_peft_cagrad_margin.py   # suíte reproduzível T19-T23 (5/5 PASS)
+    │   └── harness_gate.py                     # gate mecânico (6 gates, 23/23 testes, self-test, trace JSONL)
+    ├── cloud_job/
+    │   ├── run_cloud_v5_opd_sheaf_qoft.py      # campanha v5 L4 (Butterfly QOFT + cobordo)
+    │   └── run_cloud_v8_cagrad_margin_24l.py   # treino 24L pronto para Qualia Cloud CPU/GPU (diag(s>0)+CAGrad+OPQSpec)
     └── results/                             # JSONs de baselines, ablações, auditoria e rigor v7
 ```
 
@@ -116,24 +120,30 @@ qualia-model/
 
 ## Como reproduzir
 
-### 1. Validação completa de rigor formal v6 + v7 (18/18 testes, CPU/GPU, < 10 s)
+### 1. Validação completa de rigor formal v6 + v7 + v8 (23/23 testes, CPU/GPU)
 
 ```bash
-python trainer/scripts/harness_gate.py  # executa 6 gates (UTF-8, paredes, C1-C6) + v6 (12/12) + v7 (6/6)
-python trainer/scripts/harness_gate.py --self-test  # prova que os sensores falham alto (exit 1)
+python trainer/scripts/harness_gate.py               # 6 gates + v6 (12/12) + v7 (6/6) + v8 (5/5) = 23/23 PASS
+python trainer/scripts/harness_gate.py --self-test   # prova que os sensores falham alto (exit 1)
+python trainer/cloud_job/run_cloud_v8_cagrad_margin_24l.py --dry_run  # smoke estrutural 24L (< 2 s)
 ```
 
-### 2. Treino OPD-QOFT Butterfly + cobordo de feixe (Voltron 1.1 Mini)
+### 2. Treino 24 camadas completo no plano de CPU (ou GPU) no Qualia Cloud (`v8`)
+
+Usa o campeão `v5` Butterfly sobre `M6` congelado com `PositiveOutputScale` (`diag(s>0)`, Li 2026), **Scale-Invariant CAGrad `K=2`** (eliminando conflito entre `KL+OPQSpec` e `L_sheaf`), `float32` em CPU (evitando emulação lenta de BF16) e gate conjunto de promoção (`tasks >= 22/24` e `SO(32) <= 0,0708` e `O3 <= 0,0664`):
 
 ```bash
 cd trainer
-python run_with_qualia_compat.py cloud_job/run_cloud_v5_opd_sheaf_qoft.py \
-  --stages qoft_butterfly \
+python run_with_qualia_compat.py cloud_job/run_cloud_v8_cagrad_margin_24l.py \
+  --device cpu --threads 32 --cpu_dtype float32 \
+  --m6_ckpt ../model/voltron_m6_g32_packed.pt \
   --init_adapter ../model/voltron_qoft_l12_23_adapters.pt \
-  --model_out_dir ../model \
-  --cache_dir v5_cache \
-  --results_dir results
+  --use_positive_output_scale --cagrad_c 0.5 --lambda_cos 0.30 --lambda_margin 0.0 \
+  --epochs 2 --lr 6e-4 --grad_accum 4 \
+  --save_adapter ../model/voltron_v8_cagrad_margin_24l_adapter.pt
 ```
+
+*(Em GPU NVIDIA L4/A100, basta trocar `--device cpu --cpu_dtype float32` por `--device cuda`.)*
 
 A avaliação usa a bateria determinística de 24 tarefas (`temp=0`), PPL/KL no WikiText-2 held-out e NVML (`mJ/tok`).
 
@@ -141,6 +151,6 @@ A avaliação usa a bateria determinística de 24 tarefas (`temp=0`), PPL/KL no 
 
 ## Limitações abertas e próximo passo verificável
 
-1. **Treino OPD-QOFT 24L completo na L4 com C1+C6 ativos:** `T17-T18` já validaram o Hodge discreto nas 24 camadas reais e a estabilidade de `Lie-Muon C1+C6` em `L17 -> L23` (`SO(64)^32`), mas o re-treino completo de 24 camadas na GPU NVIDIA L4 (~US$ 0,25) permanece como próximo experimento controlado para testar se `lie_momentum=True` + polar Tikhonov supera o recorde atual de `test_KL = 0,2651`.
-2. **Síntese RTL e kernel nativo `BT2_0 + FWHT` em `llama.cpp`:** `T16` provou que D-LinOSS IMEX, Ames e o ONN 16-estágios preservam estabilidade em aritmética inteira `int16` (`Q2.13`/`Q3.12`), mas falta a síntese física em FPGA/ASIC e o kernel C++/CUDA nativo `BT2_0 + FWHT` no `llama.cpp` (onde o `IQ4_XS` de 1,15 GB ainda lidera em throughput bruto e 22/24 tarefas).
+1. **Treino 24L completo no Qualia Cloud (`run_cloud_v8_cagrad_margin_24l.py`):** os 3 mecanismos de `v8` (`diag(s>0)` de Li 2026, Scale-Invariant CAGrad `K=2` e `Margin-Gated FP32 lm_head`) e o dry-run de 24 camadas passaram `5/5` (`T19-T23`), ficando prontos para o treino real de todas as 24 camadas no plano de CPU/GPU do Qualia Cloud com promoção condicionada ao gate conjunto (`tasks >= 22/24`, `SO(32) <= 0,0708`, `O3 <= 0,0664`).
+2. **Síntese RTL e kernel nativo `BT2_0 + FWHT` em `llama.cpp` (referência técnica pendente: BitNet.cpp `arXiv:2502.11880v1` / T-MAC LUT AVX2, ainda não benchmarkada em C++ neste repositório):** `T16` provou que D-LinOSS IMEX, Ames e o ONN 16-estágios preservam estabilidade em aritmética inteira `int16` (`Q2.13`/`Q3.12`), mas falta a síntese física em FPGA/ASIC e o kernel C++/CUDA nativo `BT2_0 + FWHT` no `llama.cpp` (onde o `IQ4_XS` de 1,15 GB ainda lidera em throughput bruto e 22/24 tarefas).
 3. **Fronteiras estruturais (não extrapoláveis):** Teoria das Categorias organiza composição e invariantes, mas não resolve otimização não-convexa nem fixa constantes físicas; 1-trit puro continua abaixo do piso de capacidade (4/24, PPL 309); e a correspondência CIM/XY quântico (`arXiv:2512.23248v2`) pertence a substratos fotônicos/quânticos, não a camadas digitais autoregressivas.

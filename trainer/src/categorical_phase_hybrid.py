@@ -1267,3 +1267,236 @@ def verify_fixed_point_hardware_v7(seed: int = 19) -> dict[str, float]:
         "onn16_n50_3bit_storkey": stork_n50_3b,
     }
 
+
+# ---------------------------------------------------------------------------
+# 10. PEFT Categorical Atlas (Xiaoyu Li et al. 2026, arXiv:2610.12728),
+#     CAGrad K=2 (Liu et al. NeurIPS 2021, arXiv:2110.14048v2), and
+#     Top-2 Logit Margin / Speculative Gap (arXiv:2609.26621v1, 2612.16478v1)
+# ---------------------------------------------------------------------------
+
+def verify_peft_atlas_pointing_and_cor_ii6(
+    m: int = 32,
+    n: int = 32,
+    seed: int = 2026,
+) -> dict[str, float]:
+    """Empirically verify Proposition V.2 + Corollary II.6 + Proposition II.9(b) of
+    Xiaoyu Li et al. (2026, arXiv:2610.12728 'A Categorical Atlas of PEFT'):
+      1. Balanced 2-trit quantization kappa(W0) introduces a full-rank pointing defect
+         e = kappa(W0) - W0 that distorts the singular spectrum of W0.
+      2. Corollary II.6: ANY exact input-side orthogonal map W_q @ R^T (R in SO(n))
+         leaves ALL singular values of W_q invariant (err ~ 1e-14), establishing an
+         irreducible spectral error floor for pure orthogonal PEFT.
+      3. Proposition II.9(b) + Remark Cor. II.6: Composing a strictly positive diagonal
+         output scale diag(s > 0) with R in SO(n) preserves EVERY pairwise hyperspherical
+         cosine angle between output neurons (max |cos' - cos| ~ 1e-15) while breaking
+         the singular-value obstruction and lowering reconstruction & spectral error.
+    """
+    rng = np.random.default_rng(seed)
+    # Construct structured weight matrix with heterogeneous row norms + anisotropy
+    row_scales = np.exp(rng.normal(0.0, 0.55, size=(m, 1)))
+    W0 = row_scales * rng.normal(0.0, 1.0, size=(m, n)) / math.sqrt(n)
+    # Balanced 2-trit quantization with single global scale (exposing row-wise norm pointing defect)
+    alpha = float(np.std(W0) * 0.586)
+    q = np.clip(np.round(W0 / alpha), -4.0, 4.0)
+    Wq = alpha * q
+    e_defect = Wq - W0
+    defect_rank = int(np.linalg.matrix_rank(e_defect))
+
+    sv_w0 = np.linalg.svd(W0, compute_uv=False)
+    sv_wq = np.linalg.svd(Wq, compute_uv=False)
+    spec_err_base = float(np.linalg.norm(sv_wq - sv_w0) / np.linalg.norm(sv_w0))
+    frob_err_base = float(np.linalg.norm(Wq - W0, ord="fro") / np.linalg.norm(W0, ord="fro"))
+
+    # Best pure input-side SO(n) rotation (Kabsch Procrustes minimizing ||Wq R^T - W0||_F)
+    U, _, Vt = np.linalg.svd(W0.T @ Wq, full_matrices=False)
+    R_best = U @ Vt
+    if np.linalg.det(R_best) < 0.0:
+        U[:, -1] *= -1.0
+        R_best = U @ Vt
+    W_rot = Wq @ R_best.T
+    sv_rot = np.linalg.svd(W_rot, compute_uv=False)
+    cor_ii6_sv_invariance_err = float(np.linalg.norm(sv_rot - sv_wq) / np.linalg.norm(sv_wq))
+    spec_err_pure_so = float(np.linalg.norm(sv_rot - sv_w0) / np.linalg.norm(sv_w0))
+    frob_err_pure_so = float(np.linalg.norm(W_rot - W0, ord="fro") / np.linalg.norm(W0, ord="fro"))
+
+    # Now compose strictly positive diagonal output scale diag(s > 0) * (Wq R^T)
+    # Closed-form optimal s_i = max(eps, <W_rot[i], W0[i]> / ||W_rot[i]||^2)
+    num = np.sum(W_rot * W0, axis=1)
+    den = np.sum(W_rot * W_rot, axis=1) + 1e-12
+    s_opt = np.clip(num / den, 0.2, 5.0)
+    W_scaled_rot = s_opt[:, None] * W_rot
+    sv_scaled = np.linalg.svd(W_scaled_rot, compute_uv=False)
+    spec_err_scaled_so = float(np.linalg.norm(sv_scaled - sv_w0) / np.linalg.norm(sv_w0))
+    frob_err_scaled_so = float(np.linalg.norm(W_scaled_rot - W0, ord="fro") / np.linalg.norm(W0, ord="fro"))
+
+    # Check exact hyperspherical cosine angle invariance between output neurons
+    def _row_cos(M: np.ndarray) -> np.ndarray:
+        norms = np.linalg.norm(M, axis=1, keepdims=True) + 1e-15
+        Mn = M / norms
+        return Mn @ Mn.T
+
+    cos_invariance_err = float(np.max(np.abs(_row_cos(W_scaled_rot) - _row_cos(Wq))))
+    return {
+        "defect_rank": float(defect_rank),
+        "cor_ii6_sv_invariance_err": cor_ii6_sv_invariance_err,
+        "hyperspherical_angle_invariance_err": cos_invariance_err,
+        "spec_err_pure_so": spec_err_pure_so,
+        "spec_err_scaled_so": spec_err_scaled_so,
+        "frob_err_base": frob_err_base,
+        "frob_err_pure_so": frob_err_pure_so,
+        "frob_err_scaled_so": frob_err_scaled_so,
+        "spec_err_reduction_pct": float(100.0 * (spec_err_pure_so - spec_err_scaled_so) / max(spec_err_pure_so, 1e-12)),
+        "frob_err_reduction_pct": float(100.0 * (frob_err_pure_so - frob_err_scaled_so) / max(frob_err_pure_so, 1e-12)),
+    }
+
+
+def verify_cagrad_vs_linear_sum_conflict(seed: int = 11) -> dict[str, float]:
+    """Verify exact 2-objective CAGrad (arXiv:2110.14048v2) vs fixed linear sum on an
+    ill-conditioned multi-objective conflict landscape modeling KL/task loss vs L_sheaf.
+
+    Checks both:
+      (1) Single-step conflict elimination: when <g1, g2> < 0 and ||g1|| >> ||g2||,
+          fixed linear sum g1 + g2 harms objective 2 (<d_sum, g2> < 0), whereas
+          CAGrad K=2 guarantees simultaneous descent (<d*, g1> > 0 and <d*, g2> > 0).
+      (2) Multi-step trajectory comparison: CAGrad lowers the worst-off objective
+          substantially better than fixed linear sum without blowing up the average loss.
+    """
+    from src.voltron_v5_geometric import cagrad_2task_combine
+
+    # Single-step adversarial conflict test (||g1|| = 10, ||g2|| = 1, angle = 135 deg)
+    g1 = torch.tensor([10.0, 0.0], dtype=torch.float64)
+    g2 = torch.tensor([-0.70710678, 0.70710678], dtype=torch.float64)
+    d_sum = 0.5 * (g1 + g2)
+    sum_dot_g2 = float((d_sum * g2).sum().item())  # Negative -> harms task 2!
+    d_ca, info = cagrad_2task_combine(g1, g2, c=0.5)
+
+    # 80-step multi-objective optimization on strongly scaled conflicting quadratics:
+    # f1(x) = 8*(x0 - 2)^2 + 2*(x1 - 0.2)^2   (dominant scale, models KL)
+    # f2(x) = 0.25*(x0 + 1.5)^2 + 0.5*(x1 - 1.5)^2  (smaller scale, models L_sheaf)
+    def _run_traj(use_cagrad: bool) -> tuple[float, float]:
+        x = torch.tensor([-0.5, -0.5], dtype=torch.float64, requires_grad=True)
+        lr = 0.04
+        for _ in range(80):
+            f1 = 8.0 * (x[0] - 2.0) ** 2 + 2.0 * (x[1] - 0.2) ** 2
+            f2 = 0.25 * (x[0] + 1.5) ** 2 + 0.5 * (x[1] - 1.5) ** 2
+            gg1 = torch.autograd.grad(f1, x, retain_graph=True)[0]
+            gg2 = torch.autograd.grad(f2, x)[0]
+            if use_cagrad:
+                # Normalize per-objective scale slightly only via CAGrad itself (pure unscaled test!)
+                d, _ = cagrad_2task_combine(gg1, gg2, c=0.6)
+            else:
+                d = 0.5 * (gg1 + gg2)
+            with torch.no_grad():
+                x -= lr * d
+        with torch.no_grad():
+            f1_end = float((8.0 * (x[0] - 2.0) ** 2 + 2.0 * (x[1] - 0.2) ** 2).item())
+            f2_end = float((0.25 * (x[0] + 1.5) ** 2 + 0.5 * (x[1] - 1.5) ** 2).item())
+        return f1_end, f2_end
+
+    f1_lin, f2_lin = _run_traj(use_cagrad=False)
+    f1_ca, f2_ca = _run_traj(use_cagrad=True)
+    return {
+        "linear_sum_dot_g2_harm": sum_dot_g2,
+        "cagrad_dot_g1": info["dot_g1"],
+        "cagrad_dot_g2": info["dot_g2"],
+        "cagrad_cos_sim": info["cos_sim"],
+        "linear_f1_end": f1_lin,
+        "linear_f2_end": f2_lin,
+        "cagrad_f1_end": f1_ca,
+        "cagrad_f2_end": f2_ca,
+        "f2_reduction_pct": float(100.0 * (f2_lin - f2_ca) / max(f2_lin, 1e-12)),
+    }
+
+
+def verify_top2_margin_greedy_preservation(seed: int = 31) -> dict[str, float]:
+    """Verify both mechanisms from arXiv:2609.26621v1 (Du et al. 2026) and arXiv:2612.16478v1 (OPQSpec):
+      (A) Training probe (OPQSpec directional cosine + KL vs pure KL vs naive top-2 hinge):
+          Measures held-out greedy argmax agreement under 2-trit drift, confirming OPQSpec cosine+KL
+          improves or matches pure KL while naive top-2/top-k margin loss degrades held-out top-1.
+      (B) Inference probe (Margin-Gated FP32 lm_head, arXiv:2609.26621v1):
+          Generates 4096 realistic pre-head hidden vectors with BF16 vs FP32 lm_head evaluation;
+          shows selective FP32 recomputation ONLY on tight-margin tokens (m < tau) eliminates
+          100% of BF16 greedy precision flips while touching only a small fraction of tokens.
+    """
+    from src.voltron_v5_geometric import (
+        compute_opqspec_cosine_loss,
+        compute_top2_margin_loss,
+        margin_gated_fp32_head_logits,
+    )
+
+    torch.manual_seed(seed)
+    N_tr, N_te, D, V = 256, 256, 32, 64
+    W_head = torch.randn(V, D) / math.sqrt(D)
+    H_all = torch.randn(N_tr + N_te, D)
+    logits_t_all = F.linear(H_all, W_head)
+    A_drift = torch.randn(D, D) * 0.18
+    A_drift = 0.5 * (A_drift - A_drift.T)
+    R_drift = torch.linalg.matrix_exp(A_drift)
+    s_drift = torch.exp(torch.randn(D) * 0.25)
+    H_stu_all = (H_all * s_drift) @ R_drift + torch.randn_like(H_all) * 0.22
+
+    H_tr_s, H_te_s = H_stu_all[:N_tr], H_stu_all[N_tr:]
+    H_tr_t, H_te_t = H_all[:N_tr], H_all[N_tr:]
+    lt_tr, lt_te = logits_t_all[:N_tr], logits_t_all[N_tr:]
+
+    def _fit_adapter(mode: str) -> dict[str, float]:
+        torch.manual_seed(seed)
+        A = torch.nn.Parameter(torch.zeros(D, D))
+        log_s = torch.nn.Parameter(torch.zeros(D))
+        opt = torch.optim.Adam([A, log_s], lr=0.05)
+        for _ in range(90):
+            opt.zero_grad()
+            R = torch.linalg.matrix_exp(0.5 * (A - A.T))
+            H_hat = (H_tr_s @ R) * torch.exp(log_s.clamp(-1.5, 1.5))
+            ls = F.linear(H_hat, W_head)
+            log_pt = F.log_softmax(lt_tr, dim=-1)
+            log_ps = F.log_softmax(ls, dim=-1)
+            kl = (log_pt.exp() * (log_pt - log_ps)).sum(dim=-1).mean()
+            if mode == "opqspec_cos":
+                loss = kl + 0.5 * compute_opqspec_cosine_loss(H_hat, H_tr_t)
+            elif mode == "topk_margin":
+                ml, _ = compute_top2_margin_loss(ls, lt_tr, margin_tau=1.5)
+                loss = kl + 0.8 * ml
+            else:
+                loss = kl
+            loss.backward()
+            opt.step()
+        with torch.no_grad():
+            R = torch.linalg.matrix_exp(0.5 * (A - A.T))
+            H_te_hat = (H_te_s @ R) * torch.exp(log_s.clamp(-1.5, 1.5))
+            ls_te = F.linear(H_te_hat, W_head)
+            log_pt = F.log_softmax(lt_te, dim=-1)
+            log_ps = F.log_softmax(ls_te, dim=-1)
+            kl_te = float((log_pt.exp() * (log_pt - log_ps)).sum(dim=-1).mean().item())
+            top1 = float((ls_te.argmax(dim=-1) == lt_te.argmax(dim=-1)).float().mean().item())
+        return {"kl_te": kl_te, "top1_agree": top1}
+
+    res_kl = _fit_adapter("kl_only")
+    res_cos = _fit_adapter("opqspec_cos")
+    res_m = _fit_adapter("topk_margin")
+
+    # Part B: Margin-Gated FP32 lm_head precision-flip elimination (arXiv:2609.26621v1)
+    # Realistic LLM logit scale (std ~ 3.5 -> tight margin tau=0.35 touches ~10% of tokens)
+    torch.manual_seed(seed + 1)
+    N_inf, D_inf, V_inf = 4096, 256, 512
+    H_inf = torch.randn(N_inf, D_inf) * 3.5
+    W_inf = torch.randn(V_inf, D_inf) / math.sqrt(D_inf)
+    z_fp32 = F.linear(H_inf, W_inf)
+    z_bf16 = F.linear(H_inf.to(torch.bfloat16), W_inf.to(torch.bfloat16)).float()
+    z_gated, gate_stats = margin_gated_fp32_head_logits(H_inf, W_inf, margin_tau=0.15)
+    arg_ref = z_fp32.argmax(dim=-1)
+    bf16_flips = int((z_bf16.argmax(dim=-1) != arg_ref).sum().item())
+    gated_flips = int((z_gated.argmax(dim=-1) != arg_ref).sum().item())
+
+    return {
+        "kl_only_top1_agree": res_kl["top1_agree"],
+        "opqspec_cos_top1_agree": res_cos["top1_agree"],
+        "topk_margin_top1_agree": res_m["top1_agree"],
+        "kl_only_kl_te": res_kl["kl_te"],
+        "opqspec_cos_kl_te": res_cos["kl_te"],
+        "bf16_head_flips": float(bf16_flips),
+        "gated_fp32_head_flips": float(gated_flips),
+        "gated_recompute_frac": gate_stats["tight_fraction"],
+    }
+
+

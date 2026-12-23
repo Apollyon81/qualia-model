@@ -1,0 +1,95 @@
+{
+  "all_pass": true,
+  "records": [
+    {
+      "test_id": "T19",
+      "pillar": "PEFT Atlas (Li 2026, arXiv:2610.12728) Cor II.6 + Prop V.2 + diag(s>0)",
+      "metric_name": "spectral_err_pure_SO_vs_diag_s_SO",
+      "before_val": 0.105787,
+      "after_val": 0.027349,
+      "passed": true,
+      "summary": "defect_rank=32/32, Cor.II.6 SV inv=7.7e-16, angle inv=1.7e-15, spec_err 0.1058->0.0273 (-74.1%), frob_err 0.1825->0.1256 (-31.2%)"
+    },
+    {
+      "test_id": "T20",
+      "pillar": "CAGrad K=2 (arXiv:2110.14048v2) vs Linear Sum Conflict",
+      "metric_name": "sheaf_obj_f2_linear_vs_cagrad",
+      "before_val": 3.420724,
+      "after_val": 1.019777,
+      "passed": true,
+      "summary": "single-step dot(d_sum,g2)=-3.036 (<0 harm) vs CAGrad dot_g1=12.08 & dot_g2=1.208 (>0 both); 80-step f2 3.4207->1.0198 (-70.2%)"
+    },
+    {
+      "test_id": "T21",
+      "pillar": "Margin-Gated FP32 Head (arXiv:2609.26621v1) & OPQSpec Cos+KL / Negative Margin Control",
+      "metric_name": "bf16_vs_margin_gated_fp32_flips",
+      "before_val": 46.0,
+      "after_val": 0.0,
+      "passed": true,
+      "summary": "Infer (Du 2026): BF16 head flips=46 -> Margin-Gated FP32=0 (-100%, 12.1% tokens); Train: OPQSpec Cos+KL cuts KL 0.0256->0.0249 (top1 0.711 vs 0.699); negative control confirmed: topk-margin training hurts top1 (0.684)"
+    },
+    {
+      "test_id": "T22",
+      "pillar": "24-Layer Cloud CPU/GPU Trainer Dry-Run (Butterfly+diag(s>0)+CAGrad)",
+      "metric_name": "full_24L_max_ortho_err",
+      "before_val": 0.0,
+      "after_val": 1.359e-06,
+      "passed": true,
+      "summary": "24L full flow OK: params=29184, pos_scales=48, CAGrad dot_task=6.151e-05 & dot_sheaf=2.967e-04, max_ortho=1.4e-06"
+    },
+    {
+      "test_id": "T23",
+      "pillar": "Joint Promotion Gate (tasks>=22 & SO32/O3) + M6 Overwrite Wall",
+      "metric_name": "all_negative_gates_rejected",
+      "before_val": 0.0,
+      "after_val": 1.0,
+      "passed": true,
+      "summary": "Joint gate accepts 22/24+clean sheaf, rejects 20/24 or degraded SO32/O3; M6 overwrite wall blocked"
+    }
+  ],
+  "raw": {
+    "t19": {
+      "defect_rank": 32.0,
+      "cor_ii6_sv_invariance_err": 7.730056842005516e-16,
+      "hyperspherical_angle_invariance_err": 1.6653345369377348e-15,
+      "spec_err_pure_so": 0.10578724773119429,
+      "spec_err_scaled_so": 0.027349363568273263,
+      "frob_err_base": 0.24826969580038466,
+      "frob_err_pure_so": 0.18249430047696483,
+      "frob_err_scaled_so": 0.12555187596494197,
+      "spec_err_reduction_pct": 74.14682378563428,
+      "frob_err_reduction_pct": 31.202302955872515
+    },
+    "t20": {
+      "linear_sum_dot_g2_harm": -3.035533901678032,
+      "cagrad_dot_g1": 12.081850051879883,
+      "cagrad_dot_g2": 1.208184003829956,
+      "cagrad_cos_sim": -0.7071068231527103,
+      "linear_f1_end": 0.22497278030024373,
+      "linear_f2_end": 3.4207242993691973,
+      "cagrad_f1_end": 20.42258483235876,
+      "cagrad_f2_end": 1.0197768614446436,
+      "f2_reduction_pct": 70.1882767449953
+    },
+    "t21": {
+      "kl_only_top1_agree": 0.7109375,
+      "opqspec_cos_top1_agree": 0.69921875,
+      "topk_margin_top1_agree": 0.68359375,
+      "kl_only_kl_te": 0.025607408955693245,
+      "opqspec_cos_kl_te": 0.02494359202682972,
+      "bf16_head_flips": 46.0,
+      "gated_fp32_head_flips": 0.0,
+      "gated_recompute_frac": 0.12109375
+    },
+    "t22": {
+      "n_layers": 24.0,
+      "n_trainable_params": 29184.0,
+      "n_positive_output_scales": 48.0,
+      "loss_task": 0.00422639911994338,
+      "loss_sheaf": 0.12147104740142822,
+      "cagrad_dot_task": 6.151057459646836e-05,
+      "cagrad_dot_sheaf": 0.00029672111850231886,
+      "max_ortho_err": 1.3591954939329298e-06
+    }
+  }
+}

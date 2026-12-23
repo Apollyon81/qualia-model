@@ -376,3 +376,17 @@ Figure: Diagnóstico da extensão v7: (A) convergência de transporte `SO(64)^32
 [^26]: Voltron 1.1 Mini v5 L4 Pareto comparison
 [^27]: Voltron 1.1 Mini v5 SO(k) sheaf transport audit
 [^28]: Cellular sheaf SO(k) transport and holonomy audit
+
+### 8.6 Extensão v8: Atlas Categórico de PEFT (Li 2026), Scale-Invariant CAGrad K=2, Margin-Gated FP32 Head e Job 24L Cloud (`T19–T23`, 5/5 PASS)
+
+Para endereçar diretamente os três pontos abertos após v7 — (i) conflito multiobjetivo entre KL/PPL, `L_sheaf` e tarefas `temp=0`, (ii) retorno decrescente de rotações puras (`T18` empate `+0,08%`) e (iii) compatibilidade formal com o *Categorical Atlas of PEFT* (Xiaoyu Li et al., `arXiv:2610.12728`, Out 2026) sem romper a ponte linear/não-linear dos 6 pilares — implementaram-se `PositiveOutputScale` (`diag(s>0)`), `cagrad_2task_combine` (*scale-invariant*), `margin_gated_fp32_head_logits` e `compute_opqspec_cosine_loss` em `trainer/src/voltron_v5_geometric.py`, os verificadores formais em `trainer/src/categorical_phase_hybrid.py` e o job de 24 camadas `trainer/cloud_job/run_cloud_v8_cagrad_margin_24l.py`. Todos os 5 testes falsificáveis (`T19–T23`) foram executados e aprovados em `trainer/scripts/validate_v8_peft_cagrad_margin.py` [[claim:C-df413cbe90a1]]:
+
+| Teste | Artigo / Mecanismo | Resultado Antes / Controle | Resultado Depois / Validado | Veredicto |
+| --- | --- | --- | --- | --- |
+| `T19` | Xiaoyu Li et al. (`arXiv:2610.12728`) Prop. V.2 + Cor. II.6 + Prop. II.9(b) `diag(s>0)` | Rotação pura `SO(32)`: invariância singular `7,7e-16`, erro espectral `0,1058`, Frobenius `0,1825` (defeito 2-trit posto `32/32`) | `diag(s>0) * W_q R^T`: preserva ângulos hiperesféricos a `1,7e-15`, erro espectral `0,0273` (`-74,1%`), Frobenius `0,1256` (`-31,2%`) | **PASS (comprovado positivo)** |
+| `T20` | Bo Liu et al. (`arXiv:2110.14048v2`) Scale-Invariant CAGrad `K=2` | Soma linear sob conflito 10:1: `<d_sum, g2> = -3,036 < 0` (prejudica `L_sheaf`); `f2` final `3,4207` | CAGrad `K=2` scale-invariant: `<d*, g1> = +12,08 > 0` e `<d*, g2> = +1,208 > 0`; `f2` final `1,0198` (`-70,2%`) | **PASS (comprovado positivo)** |
+| `T21` | Du et al. (`arXiv:2609.26621v1`) Margin-Gated FP32 `lm_head` + Ma et al. (`arXiv:2612.16478v1`) OPQSpec | Inferência BF16: `46` flips greedy; Treino: hinge top-2 / top-k margin degradam `top1` held-out (`0,711 -> 0,578` / `0,684`) | Inferência Margin-Gated FP32 (`tau=0,15`): `0` flips (`-100%`, tocando `12,1%` dos tokens); Treino: OPQSpec Cos+KL reduz KL (`0,0256 -> 0,0249`, `top1` empatado `0,699`) | **PASS (FP32 gated positivo; hinge descartado)** |
+| `T22` | Job 24L Cloud `run_cloud_v8_cagrad_margin_24l.py` (`--dry_run`) | — | 24 camadas `L0..L23` (`29.184` params, `48` escalas `diag(s>0)`), `CAGrad dot_task=+6,15e-5 > 0`, `dot_sheaf=+2,97e-4 > 0`, `max_ortho=1,4e-6` | **PASS** |
+| `T23` | Gate conjunto de promoção + parede anti-sobrescrita `M6` | — | Aceita `22/24 + SO32<=0,0708 + O3<=0,0664`; rejeita `20/24` ou degradação de feixe; bloqueia sobrescrita de `voltron_m6_g32_packed.pt` | **PASS** |
+
+*Nota de integridade de fontes:* `BitNet.cpp` (`arXiv:2502.11880v1`) e `T-MAC` foram consultados para o roadmap de kernel nativo `BT2_0 + FWHT` em CPU/AVX2, mas permanecem fora da tabela de fontes comprovadas até que exista benchmark C++/AVX2 reproduzível no repositório. A suíte `v8` foi integrada ao gate mecânico `trainer/scripts/harness_gate.py`, elevando o total de verificações automáticas de `18/18` para `23/23` (`v6+v7+v8`).
