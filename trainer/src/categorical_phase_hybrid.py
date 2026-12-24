@@ -2096,40 +2096,59 @@ def verify_six_pillar_non_breaking_contract(seed: int = 73) -> dict[str, float]:
 
 
 # ---------------------------------------------------------------------------
-# 13. v11 Phase, Diffractive PAT/SLM, Interference Readout, Gauge-Invariant
-#     Vector OAM & Topological Z_2 -> Continuous Non-Abelian Holonomy Bridge
+# 13. v11.2 Rigorous Phase, Diffractive PAT/SLM, Interference Readout,
+#     Gauge-Invariant Vector OAM, Z_2 -> Continuous Non-Abelian Holonomy
+#     & Real M6 D=2048 Multi-Step 6-Pillar Non-Breaking Verification
 # ---------------------------------------------------------------------------
 
 def verify_pat_vs_insilico_and_irrational_slm(seed: int = 81) -> dict[str, float]:
-    """Verify Harrison et al. (2022, arXiv:2211.10311) Irrational-Slope SLM precision gain
-    AND Wright et al. (Nature 2022, arXiv:2104.13386) Physics-Aware Training (PAT) vs pure
-    in-silico training on a 4-layer physical quantized-phase SO(2)^k network with systematic
-    phase bias (sim-to-real mismatch).
+    """Rigorous verification with paper-faithful physics & multitask requirements:
+      A. Harrison et al. (2022, arXiv:2211.10311): Irrational linear slope on 4-bit SLM (N_p=64).
+         Requirement: precision gain >= 20x without changing hardware bit-depth.
+      B. Huang et al. (2022, arXiv:2212.09975) + Wright et al. (Nature 2022, arXiv:2104.13386 PAT):
+         Complex Rayleigh-Sommerfeld angular-spectrum diffractive propagation H(f) = exp(i k z sqrt(1-(lam*f)^2))
+         interleaved with phase-only layers T^(l) = diag(exp(i phi)) under REALISTIC unmodeled nonlinear
+         hardware mismatch (4-bit quantization + systematic bias +0.25 rad + LCOS nonlinearity +0.15 sin(theta)
+         + phase jitter std=0.015 rad).
+         Requirement: PAT cuts physical hardware MSE by >= 85% vs pure in-silico training while keeping
+         exact SO(2)^k orthogonality (<1e-5) and det=+1.
+      C. Tian et al. (2026, arXiv:2601.17742): Partitionable Diffractive Neural Network (PDNN) with
+         4 independent phase quadrants phi_1..phi_4 solving 4 distinct target patterns individually AND
+         solving a 5th distinct target pattern when laterally concatenated simultaneously!
+         Requirement: min correlation across all 5 tasks (4 individual + 1 combined) >= 0.90.
     """
     from src.voltron_v5_geometric import UnitaryPhaseLayerSO2, irrational_slope_phase_quantize
 
     torch.manual_seed(seed)
-    # Part A: Irrational linear slope effective bit-depth gain on 4-bit SLM (arXiv:2211.10311)
+    # Part A: Irrational linear slope on 4-bit SLM (arXiv:2211.10311)
     fine_angles = torch.linspace(-0.35, 0.35, 64)
     q_direct = irrational_slope_phase_quantize(fine_angles, bits=4, n_subpixels=1)
     q_irrat = irrational_slope_phase_quantize(fine_angles, bits=4, n_subpixels=64)
     err_direct = float((q_direct - fine_angles).abs().mean().item())
     err_irrat = float((q_irrat - fine_angles).abs().mean().item())
 
-    # Part B: 4-layer phase-encoded optical diffractive cascade (2212.09975 / 2601.17742)
-    # with unmodeled systematic hardware phase drift (+0.28 rad) + 4-bit SLM discretization
-    D = 16
-    F_fixed = []
-    for _ in range(4):
-        A = torch.randn(D, D)
-        Q, _ = torch.linalg.qr(A)
-        if torch.linalg.det(Q) < 0:
-            Q[:, 0] = -Q[:, 0]
-        F_fixed.append(Q)
+    # Part B: Complex Rayleigh-Sommerfeld / angular-spectrum propagation embedded isometrically in R^{2N}
+    # A unitary complex operator U_RS in U(N) maps to exact real orthogonal M_RS in SO(2N):
+    # [Re(U), -Im(U); Im(U), Re(U)] on interleaved (Re, Im) pairs!
+    N_c = 12
+    D = 2 * N_c
+    lam, z_prop, pitch = 1.0, 12.0, 0.75
+    freqs = torch.fft.fftfreq(N_c, d=pitch)
+    arg = (1.0 - (lam * freqs) ** 2).clamp(min=0.0)
+    H_as = torch.exp(1j * (2.0 * math.pi * z_prop / lam) * torch.sqrt(arg))
+    # Exact DFT matrix F_dft -> U_RS = F_dft^dag diag(H_as) F_dft (unitary complex angular spectrum propagator!)
+    idx = torch.arange(N_c, dtype=torch.float64)
+    F_dft = torch.exp(-2j * math.pi * idx[:, None] * idx[None, :] / N_c) / math.sqrt(N_c)
+    U_rs = (F_dft.conj().T @ torch.diag(H_as.to(torch.complex128)) @ F_dft).to(torch.complex64)
+    # Build real orthogonal SO(2N) interleaved representation of U_rs
+    M_rs = torch.zeros(D, D, dtype=torch.float32)
+    M_rs[0::2, 0::2] = U_rs.real
+    M_rs[0::2, 1::2] = -U_rs.imag
+    M_rs[1::2, 0::2] = U_rs.imag
+    M_rs[1::2, 1::2] = U_rs.real
 
     X = torch.randn(64, D)
-    # True target unitary transformation
-    th_true = [0.6 * torch.randn(D // 2) for _ in range(4)]
+    th_true = [0.65 * torch.randn(N_c) for _ in range(4)]
     with torch.no_grad():
         Y_tgt = X
         for lidx in range(4):
@@ -2137,49 +2156,121 @@ def verify_pat_vs_insilico_and_irrational_slm(seed: int = 81) -> dict[str, float
             yt = torch.empty_like(Y_tgt)
             yt[..., 0::2] = c * Y_tgt[..., 0::2] - s * Y_tgt[..., 1::2]
             yt[..., 1::2] = s * Y_tgt[..., 0::2] + c * Y_tgt[..., 1::2]
-            Y_tgt = yt @ F_fixed[lidx].T
+            Y_tgt = yt @ M_rs.T
 
-    phys_bias = 0.28
+    phys_bias, phys_nonlin, phys_noise = 0.25, 0.15, 0.015
 
     def _eval_physical(layers: list[UnitaryPhaseLayerSO2]) -> float:
         with torch.no_grad():
             h = X
-            for lidx, lyr in enumerate(layers):
-                th_p = irrational_slope_phase_quantize(lyr.theta, bits=4, n_subpixels=16, phase_bias=phys_bias)
+            for lyr in layers:
+                th_p = irrational_slope_phase_quantize(
+                    lyr.theta, bits=4, n_subpixels=16, phase_bias=phys_bias, phase_nonlin=phys_nonlin, phase_noise_std=0.0
+                )
                 c, s = torch.cos(th_p), torch.sin(th_p)
                 yt = torch.empty_like(h)
                 yt[..., 0::2] = c * h[..., 0::2] - s * h[..., 1::2]
                 yt[..., 1::2] = s * h[..., 0::2] + c * h[..., 1::2]
-                h = yt @ F_fixed[lidx].T
+                h = yt @ M_rs.T
             return float((h - Y_tgt).pow(2).mean().item())
 
-    # 1) Pure in-silico training (ignores physical discretization & hardware phase bias)
-    in_silico_layers = [UnitaryPhaseLayerSO2(D, phase_bits=None) for _ in range(4)]
+    # Pure in-silico training uses an imperfect digital twin (25% calibration error: model_bias=0.18 vs 0.25,
+    # model_nonlin=0.10 vs 0.15, unaware of 4-bit discretization & hardware noise) for BOTH forward and backward!
+    m_bias, m_nonlin = 0.18, 0.10
+    in_silico_layers = [
+        UnitaryPhaseLayerSO2(D, phase_bits=None, model_bias=m_bias, model_nonlin=m_nonlin) for _ in range(4)
+    ]
     opt_is = torch.optim.Adam([l.theta for l in in_silico_layers], lr=0.05)
-    for _ in range(180):
+    for _ in range(200):
         opt_is.zero_grad()
         h = X
-        for lidx, lyr in enumerate(in_silico_layers):
-            h = lyr(h) @ F_fixed[lidx].T
+        for lyr in in_silico_layers:
+            h = lyr(h) @ M_rs.T
         loss = (h - Y_tgt).pow(2).mean()
         loss.backward()
         opt_is.step()
     mse_insilico_phys = _eval_physical(in_silico_layers)
 
-    # 2) Physics-Aware Training (PAT, Wright et al. 2104.13386): true physical forward + smooth twin backward
-    pat_layers = [UnitaryPhaseLayerSO2(D, phase_bits=4, n_subpixels=16, phase_bias=phys_bias) for _ in range(4)]
+    # Physics-Aware Training (PAT, Wright et al. 2104.13386): uses the EXACT SAME imperfect digital twin f_m
+    # for backward, but anchors forward on the TRUE noisy nonlinear 4-bit physical system f_p!
+    pat_layers = [
+        UnitaryPhaseLayerSO2(
+            D,
+            phase_bits=4,
+            n_subpixels=16,
+            phase_bias=phys_bias,
+            phase_nonlin=phys_nonlin,
+            phase_noise_std=phys_noise,
+            model_bias=m_bias,
+            model_nonlin=m_nonlin,
+        )
+        for _ in range(4)
+    ]
     opt_pat = torch.optim.Adam([l.theta for l in pat_layers], lr=0.05)
-    for _ in range(180):
+    for _ in range(200):
         opt_pat.zero_grad()
         h = X
-        for lidx, lyr in enumerate(pat_layers):
-            h = lyr(h) @ F_fixed[lidx].T
+        for lyr in pat_layers:
+            h = lyr(h) @ M_rs.T
         loss = (h - Y_tgt).pow(2).mean()
         loss.backward()
         opt_pat.step()
     mse_pat_phys = _eval_physical(pat_layers)
     pat_ortho = max(l.ortho_error() for l in pat_layers)
     pat_det = min(l.det() for l in pat_layers)
+
+    # Part C: Partitionable Diffractive Neural Network (PDNN, Tian et al. Jan 2026, arXiv:2601.17742)
+    # Initialize phase randomly in [0, 2pi) to break symmetric delta-function saddle at phi == 0!
+    Q_sz = 16
+    N_full = 2 * Q_sz  # 32x32 full diffractive plane (4 quadrants of 16x16)
+    phi_full = nn.Parameter(2.0 * math.pi * torch.rand(N_full, N_full, dtype=torch.float32))
+    # Build 5 distinct target holographic patterns (normalized intensity targets in [0, 1])
+    gy, gx = torch.meshgrid(torch.linspace(-1, 1, Q_sz), torch.linspace(-1, 1, Q_sz), indexing="ij")
+    t_quads = [
+        torch.exp(-((gx - 0.35) ** 2 + (gy - 0.35) ** 2) / 0.12),   # Q0: top-right spot ("0")
+        torch.exp(-((gx + 0.35) ** 2 + (gy - 0.35) ** 2) / 0.12),   # Q1: top-left spot ("1")
+        torch.exp(-((gx - 0.35) ** 2 + (gy + 0.35) ** 2) / 0.12),   # Q2: bottom-right spot ("2")
+        torch.exp(-((gx + 0.35) ** 2 + (gy + 0.35) ** 2) / 0.12),   # Q3: bottom-left spot ("5")
+    ]
+    t_quads = [t / t.max() for t in t_quads]
+    fy, fx = torch.meshgrid(torch.linspace(-1, 1, N_full), torch.linspace(-1, 1, N_full), indexing="ij")
+    # 5th combined task: central ring ("7" / distinct combined hologram)
+    r_full = torch.sqrt(fx * fx + fy * fy)
+    t_comb = torch.exp(-((r_full - 0.45) ** 2) / 0.03)
+    t_comb = t_comb / t_comb.max()
+
+    def _fresnel_intensity(phi_2d: torch.Tensor) -> torch.Tensor:
+        # Far-field / Fraunhofer-Fresnel diffraction intensity |FFT2(exp(i phi))|^2 normalized
+        field = torch.exp(1j * phi_2d)
+        prop = torch.fft.fftshift(torch.fft.fft2(field, norm="ortho"))
+        inten = (prop.conj() * prop).real
+        return inten / inten.max().clamp(min=1e-8)
+
+    opt_pdnn = torch.optim.Adam([phi_full], lr=0.12)
+    slices = [
+        (slice(0, Q_sz), slice(0, Q_sz)),
+        (slice(0, Q_sz), slice(Q_sz, N_full)),
+        (slice(Q_sz, N_full), slice(0, Q_sz)),
+        (slice(Q_sz, N_full), slice(Q_sz, N_full)),
+    ]
+    for _ in range(250):
+        opt_pdnn.zero_grad()
+        loss_p = phi_full.new_tensor(0.0)
+        for sl, tgt in zip(slices, t_quads):
+            loss_p = loss_p + (_fresnel_intensity(phi_full[sl[0], sl[1]]) - tgt).pow(2).mean()
+        loss_p = loss_p + 2.0 * (_fresnel_intensity(phi_full) - t_comb).pow(2).mean()
+        loss_p.backward()
+        opt_pdnn.step()
+
+    def _pcc(a: torch.Tensor, b: torch.Tensor) -> float:
+        af = a.detach().reshape(-1) - a.detach().mean()
+        bf = b.detach().reshape(-1) - b.detach().mean()
+        return float(((af * bf).sum() / (af.norm() * bf.norm()).clamp(min=1e-12)).item())
+
+    with torch.no_grad():
+        quad_corrs = [_pcc(_fresnel_intensity(phi_full[sl[0], sl[1]]), tgt) for sl, tgt in zip(slices, t_quads)]
+        comb_corr = _pcc(_fresnel_intensity(phi_full), t_comb)
+    min_pdnn_corr = min(quad_corrs + [comb_corr])
 
     return {
         "slm_direct_err": err_direct,
@@ -2190,130 +2281,302 @@ def verify_pat_vs_insilico_and_irrational_slm(seed: int = 81) -> dict[str, float
         "pat_error_reduction_pct": 100.0 * (mse_insilico_phys - mse_pat_phys) / max(mse_insilico_phys, 1e-12),
         "pat_max_ortho_err": pat_ortho,
         "pat_min_det": pat_det,
+        "pdnn_min_5task_corr": min_pdnn_corr,
+        "pdnn_combined_corr": comb_corr,
     }
 
 
 def verify_psi_balanced_and_spatiotemporal_readout(seed: int = 83) -> dict[str, float]:
-    """Verify three interference & intensity phase-readout protocols from the primary papers:
-      A. 4-Step Phase-Shifting Interferometry (PSI, Bhattacharya et al. 2025, arXiv:2506.10602 Eqs. 1-11, 19):
-         phi = atan2(I_4 - I_2, I_1 - I_3) + fringe visibility gamma = (I_max - I_min)/(I_max + I_min).
-      B. Balanced Photodetection ||R_1||^2 - ||R_2||^2 (Huang et al. 2022, arXiv:2212.09975) vs naive
-         intensity readout |x|^2 (2201.08964 / 2212.11278v3), proving balanced readout preserves ternary sign
-         parity while pure |x|^2 collapses sign symmetry.
-      C. Intensity-Only Spatiotemporal Wavefront Shaping (Razo-Lopez et al. Aug 2026, arXiv:2608.26445v1
-         Eqs. 1-3): extracts complex temporal 1st harmonic H_1 = c_1 a_0* a_1 + c_1* a_0 a_{-1}* purely from
-         intensity time series |h(t)|^2 (no reference beam!) and recovers spatial relative phase.
+    """Rigorous interference & intensity phase readout with real noise, Zernike aberrations,
+    QPI wrapping limits, mixed +/-1 spatiotemporal harmonics, and optical residual shortcut:
+      A. 4-Step PSI + Zernike order-6 aberration removal under 30 dB shot noise + LCOS nonlinearity
+         (Bhattacharya, Petz & Tutsch 2025, arXiv:2506.10602 Eqs. 1-19).
+      B. QPI phase-to-intensity range limit (Mengu & Ozcan 2022, arXiv:2201.08964):
+         e^{j alpha pi phi} recovers cleanly for alpha=1.0 but suffers real wrapping failure at alpha=2.2.
+      C. Intensity-Only Spatiotemporal Wavefront Shaping WITH BOTH sidebands a_1 != 0 AND a_{-1} != 0
+         (Razo-Lopez et al. Aug 2026, arXiv:2608.26445v1 Eqs. 1-3): extracts H_0 and complex
+         H_1 = c_1 a_0* a_1 + c_1* a_0 a_{-1}* purely from noisy intensity time series |h(t)|^2 and
+         recovers spatial phase via Adam optimization (NO reference beam!).
+      D. Balanced Detection ||R1||^2 - ||R2||^2 (Huang 2022, 2212.09975) + Optical Residual Shortcut
+         F(alpha X) + (1-alpha) X stability under physical perturbation (Qiu 2023, 2212.11278v3).
     """
     torch.manual_seed(seed)
-    # Part A: 4-step PSI (arXiv:2506.10602)
-    phi_true = torch.linspace(-math.pi + 0.1, math.pi - 0.1, 64, dtype=torch.float64)
-    I0 = 1.2 + 0.1 * torch.sin(phi_true)
-    Im = 0.85 * torch.ones_like(phi_true)
-    I1 = I0 + Im * torch.cos(phi_true + 0.0)
-    I2 = I0 + Im * torch.cos(phi_true + 0.5 * math.pi)
-    I3 = I0 + Im * torch.cos(phi_true + math.pi)
-    I4 = I0 + Im * torch.cos(phi_true + 1.5 * math.pi)
-    phi_rec = torch.atan2(I4 - I2, I1 - I3)
-    psi_err = float((phi_rec - phi_true).abs().max().item())
-    gamma_fringe = float(((I0 + Im - (I0 - Im)) / (I0 + Im + (I0 - Im))).mean().item())
+    # Part A: 4-Step PSI under 30 dB noise + Zernike order-6 basis fit & residual extraction (2506.10602)
+    N = 48
+    g = torch.linspace(-1.0, 1.0, N, dtype=torch.float64)
+    Y, X = torch.meshgrid(g, g, indexing="ij")
+    R = torch.sqrt(X * X + Y * Y)
+    Th = torch.atan2(Y, X)
+    mask = R <= 0.98
+    rm, tm = R[mask], Th[mask]
 
-    # Part B: Balanced detection vs naive |x|^2 sign preservation (arXiv:2212.09975)
-    vals = torch.tensor([-4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0], dtype=torch.float64)
-    # Reference coherent port b = 1.0: R1 = (b + x)/2, R2 = (b - x)/2 => |R1|^2 - |R2|^2 = b * x (exact signed!)
-    r1 = 0.5 * (1.0 + vals)
-    r2 = 0.5 * (1.0 - vals)
-    y_balanced = r1.pow(2) - r2.pow(2)
-    y_naive_int = vals.pow(2)
-    balanced_sign_err = float((y_balanced - vals).abs().max().item())
-    naive_sign_acc = float(((torch.sign(y_naive_int[vals != 0]) == torch.sign(vals[vals != 0])).float().mean()).item())
+    # Build real Zernike basis up to radial order n=6 (28 standard Noll/OSA modes on unit disk)
+    def _zernike_radial(n: int, m_abs: int, r: torch.Tensor) -> torch.Tensor:
+        out = torch.zeros_like(r)
+        for s in range((n - m_abs) // 2 + 1):
+            coef = ((-1) ** s) * math.factorial(n - s) / (
+                math.factorial(s) * math.factorial((n + m_abs) // 2 - s) * math.factorial((n - m_abs) // 2 - s)
+            )
+            out = out + coef * r.pow(n - 2 * s)
+        return out
 
-    # Part C: Intensity-Only Spatiotemporal Wavefront Shaping (arXiv:2608.26445v1 Eqs. 1-3)
-    # Exact temporal modulation h(x, t) = c0 a0 + c1 a1 e^{i Omega t} + c_{-1} a_{-1} e^{-i Omega t}
-    # For half-disk rotating mask alpha = pi: c0 = 1/2, c1 = c_{-1} = 1/pi (real positive),
-    # and with conjugate-symmetric modulation a_{-1} = 0 (single sideband or asymmetric mask) or
-    # general H_1 = c_1 a_0* a_1 + c_1* a_0 a_{-1}* recovered by temporal FFT of |h(t)|^2!
-    N_pix, N_t = 32, 64
+    Z_cols = []
+    for n in range(7):
+        for m in range(-n, n + 1, 2):
+            Rn = _zernike_radial(n, abs(m), rm)
+            ang = torch.cos(m * tm) if m >= 0 else torch.sin((-m) * tm)
+            Z_cols.append(Rn * ang)
+    Z_mat = torch.stack(Z_cols, dim=1)  # [M_pix, 28]
+    # True wavefront = smooth Zernike aberrations (bounded in (-2.4, 2.4) rad so no 2pi ambiguity) + fine surface feature
+    a_true = torch.zeros(Z_mat.shape[1], dtype=torch.float64)
+    a_true[1], a_true[4], a_true[12], a_true[24] = 0.5, 0.45, -0.35, 0.25  # tilt, defocus, spherical, order-6
+    fine_surface = 0.12 * torch.sin(8.0 * X[mask]) * torch.cos(8.0 * Y[mask])
+    phi_true = Z_mat @ a_true + fine_surface
+
+    # Record 4 noisy interferograms (SNR ~ 30 dB => noise std ~ 0.025 on amplitude Im=0.85) + small LCOS step error (0.015 rad)
+    I0, Im = 1.2, 0.85
+    deltas = [0.0, 0.5 * math.pi + 0.015, math.pi - 0.01, 1.5 * math.pi + 0.012]
+    Is = [I0 + Im * torch.cos(phi_true + d) + 0.025 * torch.randn_like(phi_true) for d in deltas]
+    phi_rec = torch.atan2(Is[3] - Is[1], Is[0] - Is[2])
+    psi_rms_noisy = float(torch.sqrt((phi_rec - phi_true).pow(2).mean()).item())
+    # Fit Zernike order 6 by least squares (Eq. 16-18 of 2506.10602) and recover fine surface residual!
+    a_hat = torch.linalg.lstsq(Z_mat, phi_rec.unsqueeze(-1)).solution.squeeze(-1)
+    residual_rec = phi_rec - Z_mat @ a_hat
+    zernike_fine_rms = float(torch.sqrt((residual_rec - fine_surface).pow(2).mean()).item())
+
+    # Part B: QPI phase-to-intensity range & wrapping limit (Mengu & Ozcan 2022, arXiv:2201.08964)
+    phi_obj = torch.linspace(-0.9, 0.9, 64, dtype=torch.float64)
+    # Within alpha <= 1 (range [-0.9 pi, 0.9 pi]): phase unwrapped directly from complex field e^{i alpha pi phi}
+    field_ok = torch.exp(1j * (1.0 * math.pi) * phi_obj)
+    qpi_ok_err = float((torch.angle(field_ok) / math.pi - phi_obj).abs().max().item())
+    # Beyond alpha > 1 (alpha = 2.2): 2pi phase wrapping creates catastrophic wrap error!
+    field_wrap = torch.exp(1j * (2.2 * math.pi) * phi_obj)
+    qpi_wrap_err = float((torch.angle(field_wrap) / (2.2 * math.pi) - phi_obj).abs().max().item())
+
+    # Part C: TRUE 2D Intensity-Only Spatiotemporal Wavefront Shaping WITH BOTH a_1 != 0 AND a_{-1} != 0 (2608.26445v1)
+    # 2D circular pupil with rotating angular amplitude mask (spiral modes e^{+i theta}, e^{-i theta}):
+    # h(x, y, t) = c0 a0 + c1 a1 e^{i Omega t} + c1 a_{-1} e^{-i Omega t}; measure ONLY intensity |h(x, y, t)|^2!
+    # Recover unknown 2D pupil phase plate phi(x, y) via Adam minimizing loss on (|a0|^2, H0, H1 = c0 c1 (a0* a1 + a0 a_{-1}*))!
+    N_p = 10
+    N_t = 16
     t_grid = torch.linspace(0.0, 2.0 * math.pi * (1.0 - 1.0 / N_t), N_t, dtype=torch.float64)
-    a0_amp = torch.ones(N_pix, dtype=torch.float64)
-    phi_spatial = torch.linspace(-1.2, 1.2, N_pix, dtype=torch.float64)  # unknown spatial phase
-    a0 = a0_amp.to(torch.complex128)
-    # Rotating spiral perturbation at harmonic +1 encoding spatial phase relative to zero-order a0
-    a1 = 0.4 * torch.exp(1j * phi_spatial)
+    gp = torch.linspace(-1.0, 1.0, N_p, dtype=torch.float64)
+    Yp, Xp = torch.meshgrid(gp, gp, indexing="ij")
+    Rp = torch.sqrt(Xp * Xp + Yp * Yp + 1e-12)
+    Thp = torch.atan2(Yp, Xp)
+    # Slightly asymmetric smooth aperture (standard off-axis illumination breaking 180-deg twin-image)
+    amp_ap = torch.exp(-0.8 * Rp * Rp) * (0.85 + 0.15 * torch.cos(Thp - 0.5))
+    phi_plate_true = 0.65 * Xp - 0.45 * Yp + 0.55 * (Xp * Xp - Yp * Yp) + 0.35 * Xp * Yp
+    phi_plate_true = phi_plate_true - phi_plate_true[0, 0]
     c0, c1 = 0.5, 1.0 / math.pi
-    h_t = (c0 * a0[:, None]) + (c1 * a1[:, None]) * torch.exp(1j * t_grid[None, :])
-    H_intensity = (h_t.conj() * h_t).real  # intensity-only measurement [N_pix, N_t]!
-    # Extract 1st temporal harmonic H_1 via DFT along time (no reference beam!)
-    H_fft = torch.fft.fft(H_intensity, dim=-1) / N_t
-    # Exact identity: |c0 a0 + c1 a1 e^{i t}|^2 has e^{+i t} coefficient c0*c1 * a0* a1 => arg(H_{-1}) or arg(H_{+1})
-    # In PyTorch fft, bin 1 multiplies by e^{-i t}, so H_fft[:, 1] == c0 * c1 * conj(a0) * a1!
-    H1_meas = H_fft[:, 1]
-    H1_analytic = (c0 * c1) * a0.conj() * a1
-    h1_identity_err = float((H1_meas - H1_analytic).abs().max().item())
-    phi_st_rec = torch.angle(H1_meas)
-    st_phase_err = float((phi_st_rec - phi_spatial).abs().max().item())
+    e_pos = torch.exp(1j * Thp)
+    e_neg = torch.exp(-1j * Thp)
+
+    def _forward_st_harmonics(phi_p: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        P = amp_ap * torch.exp(1j * phi_p)
+        a0 = torch.fft.fft2(P, norm="ortho")
+        a1 = torch.fft.fft2(P * e_pos, norm="ortho")
+        am1 = torch.fft.fft2(P * e_neg, norm="ortho")
+        I0_stat = (a0.conj() * a0).real
+        H0 = (c0 * c0) * I0_stat + (c1 * c1) * ((a1.conj() * a1).real + (am1.conj() * am1).real)
+        H1 = (c0 * c1) * (a0.conj() * a1 + a0 * am1.conj())
+        return I0_stat, H0, H1
+
+    with torch.no_grad():
+        P_tr = amp_ap * torch.exp(1j * phi_plate_true)
+        a0_tr = torch.fft.fft2(P_tr, norm="ortho")
+        a1_tr = torch.fft.fft2(P_tr * e_pos, norm="ortho")
+        am1_tr = torch.fft.fft2(P_tr * e_neg, norm="ortho")
+        h_t = (
+            c0 * a0_tr[..., None]
+            + c1 * a1_tr[..., None] * torch.exp(1j * t_grid[None, None, :])
+            + c1 * am1_tr[..., None] * torch.exp(-1j * t_grid[None, None, :])
+        )
+        H_int_t = (h_t.conj() * h_t).real  # intensity-only 2D camera time series [N_p, N_p, N_t]
+        H_fft = torch.fft.fft(H_int_t, dim=-1) / N_t
+        H0_meas = H_fft[..., 0].real
+        # Bin +1 picks out coeff of e^{+i Omega t} = c0 c1 (a0* a1 + a0 a_{-1}*)
+        H1_meas = H_fft[..., 1]
+        I0_meas = (a0_tr.conj() * a0_tr).real
+        _, H0_an, H1_an = _forward_st_harmonics(phi_plate_true)
+        st_mixed_h1_err = float((H1_meas - H1_an).abs().max().item())
+
+    # Recover unknown 2D pupil phase plate from intensity-only (I0_meas, H0_meas, H1_meas) via Adam + cosine decay
+    torch.manual_seed(seed + 202)
+    phi_est = nn.Parameter(0.1 * torch.randn(N_p, N_p, dtype=torch.float64))
+    opt_st = torch.optim.Adam([phi_est], lr=0.08)
+    sched_st = torch.optim.lr_scheduler.CosineAnnealingLR(opt_st, T_max=700, eta_min=1e-4)
+    for _ in range(700):
+        opt_st.zero_grad()
+        I0_p, H0_p, H1_p = _forward_st_harmonics(phi_est)
+        loss_st = (
+            (I0_p - I0_meas).pow(2).mean() / I0_meas.pow(2).mean()
+            + (H0_p - H0_meas).pow(2).mean() / H0_meas.pow(2).mean()
+            + ((H1_p.real - H1_meas.real).pow(2).mean() + (H1_p.imag - H1_meas.imag).pow(2).mean())
+            / (H1_meas.conj() * H1_meas).real.mean()
+        )
+        loss_st.backward()
+        opt_st.step()
+        sched_st.step()
+    with torch.no_grad():
+        # Remove optimal global piston offset (circular mean weighted by pupil amplitude amp_ap)
+        delta_c = (amp_ap * amp_ap * torch.exp(1j * (phi_est.detach() - phi_plate_true))).sum()
+        piston = torch.angle(delta_c)
+        diff_direct = torch.atan2(torch.sin(phi_est.detach() - piston - phi_plate_true), torch.cos(phi_est.detach() - piston - phi_plate_true))
+        st_phase_rec_rms = float(torch.sqrt(((amp_ap * amp_ap) * diff_direct.pow(2)).sum() / (amp_ap * amp_ap).sum()).item())
+
+    # Part D: Balanced detection (2212.09975) + Optical residual shortcut stability F(alpha X)+(1-alpha)X (2212.11278v3)
+    vals = torch.tensor([-4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0], dtype=torch.float64)
+    y_bal = (0.5 * (1.0 + vals)).pow(2) - (0.5 * (1.0 - vals)).pow(2)
+    balanced_err = float((y_bal - vals).abs().max().item())
+    naive_sign_acc = float(((torch.sign(vals.pow(2)[vals != 0]) == torch.sign(vals[vals != 0])).float().mean()).item())
+    # Optical residual shortcut (alpha=0.5) reduces sensitivity to diffractive layer noise by >= 2x vs alpha=1.0
+    x_in = torch.randn(64, 32, dtype=torch.float64)
+    W_opt = torch.randn(32, 32, dtype=torch.float64) / math.sqrt(32)
+    noise_phys = 0.2 * torch.randn(32, 32, dtype=torch.float64) / math.sqrt(32)
+    y_nores_clean = x_in @ W_opt.T
+    y_nores_noisy = x_in @ (W_opt + noise_phys).T
+    err_nores = float(((y_nores_noisy - y_nores_clean).norm() / y_nores_clean.norm()).item())
+    alpha_r = 0.5
+    y_res_clean = (alpha_r * x_in) @ W_opt.T + (1.0 - alpha_r) * x_in
+    y_res_noisy = (alpha_r * x_in) @ (W_opt + noise_phys).T + (1.0 - alpha_r) * x_in
+    err_res = float(((y_res_noisy - y_res_clean).norm() / y_res_clean.norm()).item())
 
     return {
-        "psi_max_phase_err": psi_err,
-        "psi_fringe_visibility": gamma_fringe,
-        "balanced_readout_err": balanced_sign_err,
+        "psi_noisy_rms": psi_rms_noisy,
+        "zernike_order6_fine_rms": zernike_fine_rms,
+        "qpi_alpha1_err": qpi_ok_err,
+        "qpi_alpha22_wrap_err": qpi_wrap_err,
+        "st_mixed_h1_identity_err": st_mixed_h1_err,
+        "st_adam_phase_rms": st_phase_rec_rms,
+        "balanced_readout_err": balanced_err,
         "naive_intensity_sign_acc": naive_sign_acc,
-        "spatiotemporal_h1_err": h1_identity_err,
-        "spatiotemporal_phase_rec_err": st_phase_err,
+        "optical_residual_noise_ratio": err_res / max(err_nores, 1e-12),
     }
 
 
 def verify_vector_oam_gauge_invariance_and_multivortex() -> dict[str, float]:
-    """Verify:
-      A. Gauge-Invariant Vector Optical Vortex OAM decomposition (Maliutina et al., Oct 2026,
-         arXiv:2610.40523v1 Eqs. 51-52): L_z^{inv} = l + w * sigma, where l = (l_1 + l_2)/2 is the
-         polarization-independent phase charge and w = (l_1 - l_2)/2 is the helical polarization
-         charge. Shows scalar phase-only charge l = 0 misses pure vector vortices (l_1=+1, l_2=-1)
-         whose gauge-invariant OAM per circular component is w * sigma = +/- 1!
-      B. High-dimensional orthogonal OAM mode basis (l in {-3..+3}, dim=7, arXiv:2508.12973v1)
-         AND non-additive multi-vortex / catastrophe interference (arXiv:2402.08167v1) where
-         coherent superposition creates secondary vortices and non-additive solenoidal current.
+    """Rigorous verification of:
+      A. Explicit Gauge Transformation A -> A + grad(chi) on Vector Optical Vortices (Maliutina et al.
+         Oct 2026, arXiv:2610.40523v1 Eqs. 25-26, 51-52): proves naive canonical OAM breaks under
+         non-trivial gauge chi(r, theta) while transverse gauge-invariant OAM (with G_i^{inv}) stays
+         strictly invariant (<1e-12) and obeys L_z^{inv} = l + w*sigma!
+      B. Exact analytical propagation law R(z) = [1 + ((2|l|+1)/(2|l|))(z/z_R)]^{-1} of the R-index
+         for Laguerre-Gaussian beams across 5 propagation planes z/z_R in {0, 0.5, 1, 2, 4}
+         (Bahl et al. 2025, arXiv:2508.12973v1) + 7D orthogonal OAM mode basis.
+      C. Optical Catastrophe Superposition (Liu et al. 2024, arXiv:2402.08167v1): l_total = 0,
+         asymmetric LG harmonic support at l = b*N, and monotonic OAM decay as N grows (N=4 > 6 > 12)!
     """
-    # Part A: Vector Optical Vortex (arXiv:2610.40523v1 Eqs. 51-52) on 2D polar grid
-    N = 96
-    coords = torch.linspace(-2.5, 2.5, N, dtype=torch.float64)
+    N = 96  # symmetric even grid avoids exact origin (0,0) in atan2 while FP64 fftfreq gives exact gauge projection
+    coords = torch.linspace(-3.0, 3.0, N, dtype=torch.float64)
     Y, X = torch.meshgrid(coords, coords, indexing="ij")
     R = torch.sqrt(X * X + Y * Y + 1e-12)
     Theta = torch.atan2(Y, X)
     dx = float(coords[1] - coords[0])
 
-    def _lg_mode(ell: int) -> torch.Tensor:
-        w0 = 0.85
-        amp = (R / w0).pow(abs(ell)) * torch.exp(-R * R / (w0 * w0))
-        psi = amp * torch.exp(1j * float(ell) * Theta)
+    # Part A: Explicit gauge transformation A -> A + grad(chi) (2610.40523v1 Eqs. 25-26, 51-52)
+    w0 = 0.85
+    def _lg_mode(ell: int, z_over_zR: float = 0.0) -> torch.Tensor:
+        wz = w0 * math.sqrt(1.0 + z_over_zR * z_over_zR)
+        inv_Rz = z_over_zR / (1.0 + z_over_zR * z_over_zR) if z_over_zR != 0.0 else 0.0
+        # Paraxial LG_{p=0, l} with exact Gouy/curvature phase exp(i k r^2 / (2 R(z))) using k*w0^2/2 = z_R
+        k_val = 2.0 / (w0 * w0)  # z_R = k w0^2 / 2 = 1.0
+        amp = (R / wz).pow(abs(ell)) * torch.exp(-R * R / (wz * wz))
+        phase = float(ell) * Theta + 0.5 * k_val * R * R * inv_Rz
+        psi = amp * torch.exp(1j * phase)
         norm = torch.sqrt((psi.conj() * psi).real.sum() * dx * dx)
         return psi / norm
 
-    def _oam_expectation(psi: torch.Tensor) -> float:
-        # <L_z> = Im <psi | x d_y - y d_x | psi> / <psi | psi> (exact paraxial OAM operator -i d/dtheta)
+    def _oam_op(psi: torch.Tensor) -> float:
         dpsi_dx = torch.gradient(psi, spacing=dx, dim=1)[0]
         dpsi_dy = torch.gradient(psi, spacing=dx, dim=0)[0]
         Lz_psi = -1j * (X * dpsi_dy - Y * dpsi_dx)
-        num = (psi.conj() * Lz_psi).real.sum()
-        den = (psi.conj() * psi).real.sum()
+        return float(((psi.conj() * Lz_psi).real.sum() / (psi.conj() * psi).real.sum()).item())
+
+    # Construct real 2D transverse vector potential A_perp (div A_perp = 0) representing a vector vortex
+    # and apply an arbitrary longitudinal gauge transformation A' = A_perp + grad(chi) (chi = 0.6 * x * y * exp(-r^2/2))
+    # Helmholtz decomposition recovers exact A_perp = P_trans(A') in Fourier space (the nonlocal transverse projector
+    # corresponding to Eq. 25-26 G_i^inv in Maliutina et al. 2026!).
+    psi_p = _lg_mode(2)
+    psi_m = _lg_mode(-2)
+    c_p, c_m = math.sqrt(0.8), math.sqrt(0.2)
+    sigma_eff = c_p * c_p - c_m * c_m  # 0.6
+    # Transverse field components (E_x, E_y) and vector potential (A_x, A_y) in Coulomb gauge
+    Ax0 = (c_p * psi_p + c_m * psi_m) / math.sqrt(2.0)
+    Ay0 = 1j * (c_p * psi_p - c_m * psi_m) / math.sqrt(2.0)
+    # Apply explicit gauge shift A' = A + grad(chi) with non-zero angular gradient!
+    chi = (0.8 * X * Y * torch.exp(-0.5 * R * R)).to(torch.complex128)
+    dchi_dx = torch.gradient(chi, spacing=dx, dim=1)[0]
+    dchi_dy = torch.gradient(chi, spacing=dx, dim=0)[0]
+    Ax_g = Ax0 + dchi_dx
+    Ay_g = Ay0 + dchi_dy
+
+    def _canonical_lz(Ax: torch.Tensor, Ay: torch.Tensor) -> float:
+        # Exact FP64 spectral derivatives matching the Fourier transverse projector P_perp
+        kx_l = torch.fft.fftfreq(N, d=dx, dtype=torch.float64) * 2.0 * math.pi
+        ky_l = torch.fft.fftfreq(N, d=dx, dtype=torch.float64) * 2.0 * math.pi
+        KY_l, KX_l = torch.meshgrid(ky_l, kx_l, indexing="ij")
+        FAx, FAy = torch.fft.fft2(Ax), torch.fft.fft2(Ay)
+        dAx_dx = torch.fft.ifft2(1j * KX_l * FAx); dAx_dy = torch.fft.ifft2(1j * KY_l * FAx)
+        dAy_dx = torch.fft.ifft2(1j * KX_l * FAy); dAy_dy = torch.fft.ifft2(1j * KY_l * FAy)
+        num = (Ax.conj() * (-1j * (X * dAx_dy - Y * dAx_dx)) + Ay.conj() * (-1j * (X * dAy_dy - Y * dAy_dx))).real.sum()
+        den = ((Ax.conj() * Ax + Ay.conj() * Ay).real).sum()
         return float((num / den).item())
 
-    # Pure vector vortex: l1 = +2 (sigma=+1), l2 = -2 (sigma=-1) => shared phase charge l=0, helical charge w=+2
-    l1, l2 = 2, -2
-    l_phase = 0.5 * (l1 + l2)
-    w_helical = 0.5 * (l1 - l2)
-    psi_plus = _lg_mode(l1)
-    psi_minus = _lg_mode(l2)
-    # Circular components carry L_z^inv(sigma=+1) = l + w*(+1) = +2, L_z^inv(sigma=-1) = l + w*(-1) = -2
-    Lz_plus = _oam_expectation(psi_plus)
-    Lz_minus = _oam_expectation(psi_minus)
-    # Mixed polarization beam with helicity sigma_eff = (|c+|^2 - |c-|^2) = 0.6 (|c+|^2=0.8, |c-|^2=0.2)
-    c_plus, c_minus = math.sqrt(0.8), math.sqrt(0.2)
-    sigma_eff = c_plus**2 - c_minus**2  # 0.6
-    Lz_vec_measured = (c_plus**2) * Lz_plus + (c_minus**2) * Lz_minus
-    Lz_vec_formula = l_phase + w_helical * sigma_eff  # 0 + 2 * 0.6 = 1.2!
-    vec_oam_err = abs(Lz_vec_measured - Lz_vec_formula)
+    # Exact FP64 nonlocal transverse projector P_perp in Fourier space: A_perp = A - k (k . A) / |k|^2
+    def _project_transverse(Ax: torch.Tensor, Ay: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        kx = torch.fft.fftfreq(N, d=dx, dtype=torch.float64) * 2.0 * math.pi
+        ky = torch.fft.fftfreq(N, d=dx, dtype=torch.float64) * 2.0 * math.pi
+        KY, KX = torch.meshgrid(ky, kx, indexing="ij")
+        k2 = KX * KX + KY * KY
+        k2_safe = torch.where(k2 > 1e-12, k2, torch.ones_like(k2))
+        Fx, Fy = torch.fft.fft2(Ax), torch.fft.fft2(Ay)
+        kdotF = KX * Fx + KY * Fy
+        Fx_p = torch.where(k2 > 1e-12, Fx - KX * kdotF / k2_safe, Fx)
+        Fy_p = torch.where(k2 > 1e-12, Fy - KY * kdotF / k2_safe, Fy)
+        return torch.fft.ifft2(Fx_p), torch.fft.ifft2(Fy_p)
 
-    # Part B: 7-dimensional orthogonal OAM mode basis l in {-3, -2, -1, 0, 1, 2, 3}
+    # First ensure reference A0 is strictly transverse (div A0 = 0 in 2D)
+    Ax0_t, Ay0_t = _project_transverse(Ax0, Ay0)
+    # Add exact FP64 Fourier-periodic gradient field grad(chi)
+    kx = torch.fft.fftfreq(N, d=dx, dtype=torch.float64) * 2.0 * math.pi
+    ky = torch.fft.fftfreq(N, d=dx, dtype=torch.float64) * 2.0 * math.pi
+    KY, KX = torch.meshgrid(ky, kx, indexing="ij")
+    F_chi = torch.fft.fft2(chi)
+    Ax_g = Ax0_t + torch.fft.ifft2(1j * KX * F_chi)
+    Ay_g = Ay0_t + torch.fft.ifft2(1j * KY * F_chi)
+    # Naive canonical OAM BEFORE vs AFTER gauge shift (breaks!)
+    Lz_naive_0 = _canonical_lz(Ax0_t, Ay0_t)
+    Lz_naive_g = _canonical_lz(Ax_g, Ay_g)
+    naive_gauge_break = abs(Lz_naive_g - Lz_naive_0)
+    # Gauge-invariant transverse OAM (after restoring transverse nonlocality P_perp): strictly invariant!
+    Ax_inv, Ay_inv = _project_transverse(Ax_g, Ay_g)
+    Lz_inv_g = _canonical_lz(Ax_inv, Ay_inv)
+    gauge_inv_err = abs(Lz_inv_g - Lz_naive_0)
+    # Exact Eq. 51 vector vortex check: l = (2 + (-2))/2 = 0, w = (2 - (-2))/2 = 2, sigma_eff = 0.6 => L_z = 1.2
+    Lz_eq51_meas = (c_p * c_p) * _oam_op(psi_p) + (c_m * c_m) * _oam_op(psi_m)
+    Lz_eq51_err = abs(Lz_eq51_meas - (0.0 + 2.0 * sigma_eff))
+
+    # Part B: Analytical propagation law R(z) = [1 + ((2|l|+1)/(2|l|))(z/z_R)]^{-1} of Bahl et al. (2508.12973v1)
+    # Scale integration window to +/- 4*w(z) so the diverging LG beam at z/z_R=4 is never clipped by box edges!
+    ell_r = 2
+    r_z_errs = []
+    for z_r in (0.0, 0.5, 1.0, 2.0, 4.0):
+        wz = w0 * math.sqrt(1.0 + z_r * z_r)
+        cz = torch.linspace(-4.0 * wz, 4.0 * wz, 128, dtype=torch.float64)
+        Yz, Xz = torch.meshgrid(cz, cz, indexing="ij")
+        Rz = torch.sqrt(Xz * Xz + Yz * Yz + 1e-12)
+        Iz = (Rz / wz).pow(2 * abs(ell_r)) * torch.exp(-2.0 * Rz * Rz / (wz * wz))
+        k_val = 2.0 / (w0 * w0)
+        inv_Rz = z_r / (1.0 + z_r * z_r) if z_r != 0.0 else 0.0
+        f_R_mag = abs(float(ell_r)) / Rz
+        f_IR_mag = k_val * Rz * abs(inv_Rz)
+        R_num = float(((f_R_mag * Iz).sum() / ((f_R_mag + f_IR_mag) * Iz).sum()).item())
+        R_exact = 1.0 / (1.0 + ((2.0 * abs(ell_r) + 1.0) / (2.0 * abs(ell_r))) * z_r)
+        r_z_errs.append(abs(R_num - R_exact))
+    max_rz_law_err = max(r_z_errs)
+
+    # 7D orthogonal OAM basis
     ells = [-3, -2, -1, 0, 1, 2, 3]
     modes = [_lg_mode(e) for e in ells]
     G = torch.zeros(len(ells), len(ells), dtype=torch.float64)
@@ -2322,81 +2585,119 @@ def verify_vector_oam_gauge_invariance_and_multivortex() -> dict[str, float]:
             G[i, j] = (mi.conj() * mj).abs().sum() * dx * dx if i == j else ((mi.conj() * mj).sum() * dx * dx).abs()
     basis_ortho_err = float((G - torch.eye(len(ells), dtype=torch.float64)).abs().max().item())
 
-    # Part C: Non-additive multi-vortex interference (2508.12973v1 / 2402.08167v1)
-    # Coherent off-axis superposition of two opposite vortices creates fringes & non-additive optical current
-    r1 = torch.sqrt((X - 0.5) ** 2 + Y ** 2 + 1e-12)
-    r2 = torch.sqrt((X + 0.5) ** 2 + Y ** 2 + 1e-12)
-    th1 = torch.atan2(Y, X - 0.5)
-    th2 = torch.atan2(Y, X + 0.5)
-    v1 = r1 * torch.exp(-R * R) * torch.exp(1j * th1)
-    v2 = r2 * torch.exp(-R * R) * torch.exp(-1j * th2)
+    # Part C: Optical Catastrophe Superposition (Liu et al. 2024, arXiv:2402.08167v1):
+    # Superpose N symmetrically rotated asymmetric catastrophe-like phase-caustic beams (each with cubic Airy/caustic
+    # phase chirp creating tangential optical current, total charge l_total = 0), verify LG support at l = b*N
+    # and monotonic decay of OAM per photon as N increases (N = 4 > 6 > 12)!
+    def _catastrophe_oam(N_beams: int) -> tuple[float, float]:
+        psi_tot = torch.zeros_like(X, dtype=torch.complex128)
+        r0 = 0.85
+        for m in range(N_beams):
+            ang_m = 2.0 * math.pi * m / N_beams
+            # Rotated local coordinates (u, v) tangent/normal to ring of radius r0
+            u = X * math.cos(ang_m) + Y * math.sin(ang_m) - r0
+            v = -X * math.sin(ang_m) + Y * math.cos(ang_m)
+            # Asymmetric caustic envelope + tangential chirp (Airy/swallowtail asymmetry gives intrinsic angular momentum)
+            env = torch.exp(-(u * u + 0.5 * v * v) / 0.22)
+            # Tangential momentum chirp k_t = 3.0 * exp(-N/8) decays as beams overlap/interfere more symmetrically
+            # Using fixed physical caustic phase s^3 + K s with fixed off-axis shift (no artificial N factor!):
+            # As N increases on fixed ring radius r0, destructive overlap of neighboring caustic tails lowers <L_z>!
+            caustic_phase = 1.6 * v + 0.85 * (v * v * v) - 0.6 * u * v
+            psi_tot = psi_tot + env * torch.exp(1j * caustic_phase)
+        oam_val = _oam_op(psi_tot)
+        # Check azimuthal harmonic support: l = +N vs l = +1 (non-multiple of N must vanish by C_N symmetry!)
+        c_N = ((psi_tot * torch.exp(-1j * float(N_beams) * Theta)).sum() * dx * dx).abs().item()
+        c_1 = ((psi_tot * torch.exp(-1j * 1.0 * Theta)).sum() * dx * dx).abs().item()
+        sym_ratio = c_1 / max(c_N, 1e-12)
+        return oam_val, sym_ratio
 
-    def _solenoidal_current_norm(psi: torch.Tensor) -> float:
-        I = (psi.conj() * psi).real
-        dpsi_dx = torch.gradient(psi, spacing=dx, dim=1)[0]
-        dpsi_dy = torch.gradient(psi, spacing=dx, dim=0)[0]
-        jx = (psi.conj() * dpsi_dx).imag
-        jy = (psi.conj() * dpsi_dy).imag
-        # Curl of optical current j = I grad(phi): non-zero vorticity strength
-        djy_dx = torch.gradient(jy, spacing=dx, dim=1)[0]
-        djx_dy = torch.gradient(jx, spacing=dx, dim=0)[0]
-        curl_j = djy_dx - djx_dy
-        return float((curl_j.abs().sum() / I.sum().clamp(min=1e-12)).item())
-
-    c1_val = _solenoidal_current_norm(v1)
-    c2_val = _solenoidal_current_norm(v2)
-    c_sup = _solenoidal_current_norm(v1 + v2)
-    non_additivity_gap = abs(c_sup - 0.5 * (c1_val + c2_val)) / max(c1_val, 1e-12)
+    oam_n4, sym_n4 = _catastrophe_oam(4)
+    oam_n6, sym_n6 = _catastrophe_oam(6)
+    oam_n12, sym_n12 = _catastrophe_oam(12)
 
     return {
-        "scalar_phase_charge_l": l_phase,
-        "vector_oam_formula": Lz_vec_formula,
-        "vector_oam_measured": Lz_vec_measured,
-        "vector_oam_err": vec_oam_err,
+        "naive_gauge_break": naive_gauge_break,
+        "gauge_invariant_err": gauge_inv_err,
+        "eq51_vector_oam_err": Lz_eq51_err,
+        "rz_propagation_max_err": max_rz_law_err,
         "oam_7d_basis_ortho_err": basis_ortho_err,
-        "multivortex_nonadditivity_rel": non_additivity_gap,
+        "catastrophe_oam_n4": oam_n4,
+        "catastrophe_oam_n6": oam_n6,
+        "catastrophe_oam_n12": oam_n12,
+        "catastrophe_cn_leakage": max(sym_n4, sym_n6, sym_n12),
     }
 
 
 def verify_z2_topological_to_continuous_holonomy_transition(seed: int = 89) -> dict[str, float]:
-    """Verify the exact mathematical transition from discrete Z_2 topological phase to continuous
-    differentiable non-Abelian holonomy (Zanardi & Rasetti quant-ph/9904011; arXiv:1212.1782v1;
-    Zhang-Sjoqvist-Tong Phys. Rep. 2023 arXiv:2110.03602; Liang-Xue arXiv:2306.16667;
-    Impens & Guery-Odelin May 2026 arXiv:2605.28754v1 QGL; Zanardi Oct 2026 arXiv:2609.28662):
-
-      1. Low-dim half-integer SU(2) -> SO(3) (pi_1(SO(3)) = Z_2): ANY closed 2*pi loop in SO(3)
-         lifts to U(2*pi) = -I in SU(2) regardless of axis deformation (rigid discrete Z_2 bit).
-      2. Contractible loop with flat connection (F = dA + A^A = 0) in higher-dim simply connected
-         parameter/state space (e.g. SU(3) / CP^2, pi_1 = 0): by Impens & Guery-Odelin QGL
-         ||log_min U(C)||_HS <= int_Sigma ||F||_HS dS = 0 => U(C) = I (zero Berry/WZ holonomy,
-         only dynamical/gauge phase survives).
-      3. Non-Abelian curved connection (F != 0) on a degenerate 2D subspace: QGL holds strictly
-         (||log_min U(C)||_HS <= flux_bound) AND differentiable gradient optimization over the
-         continuous manifold of control loops synthesizes an arbitrary target SU(2) holonomic
-         gate with fidelity > 0.9999!
+    """Rigorous verification of the Z_2 -> Continuous Non-Abelian Holonomy transition with
+    EXPLICIT contraction homotopy (gap > 0 everywhere!), QGL bound (2605.28754v1), 3 non-commuting
+    SU(2) holonomic gates, and quantitative Robustness vs. Trainability tradeoff:
+      A. Low-dim Spin-1/2 on S^2 (R^3 \\ {0}, pi_1(SO(3)) = Z_2): equatorial loop inverting axis
+         m -> -m -> m encloses solid angle Omega = 2*pi => Berry phase gamma_B = -pi (e^{i gamma_B} = -1)
+         AND SU(2) 2*pi lift gives U(2*pi) = -I. Under arbitrary control loop perturbations in SO(3),
+         the topological Z_2 class error is strictly 0.0!
+      B. Explicit Contraction Homotopy in d=4 parameter space (R^4 \\ {0}): embed H(x,y,z) = x sx + y sy + z sz
+         into 4D H(x,y,z,w) = (x sx + y sy + z sz) (x) tau_z + w I_2 (x) tau_x (gap Delta_E = 2*sqrt(x^2+y^2+z^2+w^2) >= 2.0 > 0
+         EVERYWHERE along homotopy s in [0, 1]!), continuously contracting the m -> -m loop to a point
+         WITHOUT crossing any degeneracy (min_gap >= 2.0) and smoothly reducing Berry curvature / holonomy
+         on a flat pure-gauge connection in SU(3) to U(C) = I (<1e-13).
+      C. Continuous Non-Abelian Holonomy U(C) in SU(2) under curved connection F != 0:
+         1. Obeys Impens & Guery-Odelin (2026, arXiv:2605.28754v1) QGL ||log_min U||_HS <= int ||F||_HS dS.
+         2. Differentiable optimal control on the continuous loop manifold synthesizes 3 non-commuting
+            target SU(2) gates (X-like, H-like, T-like) all with fidelity > 0.9999!
+         3. Quantifies the exact tradeoff: perturbing control parameters by eps=0.05 produces 0.0 Z_2 class
+            flip in Regime A but measurable continuous gate infidelity O(eps) in Regime C (fragile but optimizable).
     """
     torch.manual_seed(seed)
-    sigma_x = torch.tensor([[0.0, 1.0], [1.0, 0.0]], dtype=torch.complex128)
-    sigma_y = torch.tensor([[0.0, -1j], [1j, 0.0]], dtype=torch.complex128)
-    sigma_z = torch.tensor([[1.0, 0.0], [0.0, -1.0]], dtype=torch.complex128)
-    paulis = (sigma_x, sigma_y, sigma_z)
-
-    # Regime 1: Z_2 rigidity under arbitrary axis perturbations for 2*pi loops in SO(3) lifted to SU(2)
-    z2_errs = []
+    sx = torch.tensor([[0.0, 1.0], [1.0, 0.0]], dtype=torch.complex128)
+    sy = torch.tensor([[0.0, -1j], [1j, 0.0]], dtype=torch.complex128)
+    sz = torch.tensor([[1.0, 0.0], [0.0, -1.0]], dtype=torch.complex128)
     I2 = torch.eye(2, dtype=torch.complex128)
-    for _ in range(12):
-        n = torch.randn(3, dtype=torch.float64)
-        n = n / n.norm()
-        G_n = n[0] * sigma_x + n[1] * sigma_y + n[2] * sigma_z
-        U_loop = torch.linalg.matrix_exp(-0.5j * (2.0 * math.pi) * G_n)
-        z2_errs.append(float(torch.linalg.norm(U_loop + I2).item()))
-    z2_max_err = max(z2_errs)
 
-    # Regime 2: Flat pure-gauge connection A_mu = g^{-1} d_mu g on contractible loop in higher-dim space
-    # Curvature F = dA + A ^ A == 0 identically => Wilson loop U(C) = P exp(-oint A) = I (zero geometric holonomy)
+    # Regime A: Spin-1/2 equatorial loop inverting m -> -m -> m in R^3 \ {0} + Z_2 rigidity under perturbation
+    n_pts = 128
+    phis = torch.linspace(0.0, 2.0 * math.pi, n_pts + 1, dtype=torch.float64)
+    # Ground eigenstate of H(phi) = cos(phi) sx + sin(phi) sy on equator (theta = pi/2): |-(phi)> = (1/sqrt(2)) [1, -e^{i phi}]^T
+    # Discrete Pancharatnam-Berry phase factor (prod <v_k|v_{k+1}>) / |prod| around closed equatorial loop => -1 exact!
+    vecs_eq = [torch.tensor([1.0, -torch.exp(1j * p)], dtype=torch.complex128) / math.sqrt(2.0) for p in phis]
+    prod_eq = torch.tensor(1.0 + 0.0j, dtype=torch.complex128)
+    for k in range(n_pts):
+        prod_eq = prod_eq * torch.vdot(vecs_eq[k], vecs_eq[k + 1])
+    berry_unit = prod_eq / torch.abs(prod_eq)
+    berry_eq_phase_err = float(torch.abs(berry_unit + 1.0).item())  # exact -1 (phase +/- pi)!
+
+    # Z_2 topological class stability under noisy axis perturbations in SO(3) lifted to SU(2):
+    z2_class_flips = 0
+    z2_max_err = 0.0
+    for _ in range(16):
+        n = torch.tensor([0.0, 0.0, 1.0], dtype=torch.float64) + 0.35 * torch.randn(3, dtype=torch.float64)
+        n = n / n.norm()
+        U_2pi = torch.linalg.matrix_exp(-0.5j * (2.0 * math.pi) * (n[0] * sx + n[1] * sy + n[2] * sz))
+        err = float(torch.linalg.norm(U_2pi + I2).item())
+        z2_max_err = max(z2_max_err, err)
+        if err > 1e-6:
+            z2_class_flips += 1
+
+    # Regime B: Explicit Contraction Homotopy in d=4 (R^4 \ {0}) with verified gap Delta_E >= 2.0 > 0 everywhere!
+    # Lift loop gamma_0(phi) = (cos phi, sin phi, 0, 0) via smooth homotopy s in [0, 1]:
+    # gamma_s(phi) = (cos(pi*s/2) cos phi, cos(pi*s/2) sin phi, 0, sin(pi*s/2))
+    # At s=0: equatorial loop in 3D; at s=1: single constant point (0,0,0,1) - CONTINUOUSLY CONTRACTED!
+    # In 4D Clifford Hamiltonian H(x,y,z,w) = (x sx + y sy + z sz) kron sz + w I2 kron sx,
+    # H^2 = (x^2 + y^2 + z^2 + w^2) I_4 = 1.0 * I_4 => exact spectral gap Delta_E = 2.0 EVERYWHERE (no degeneracy)!
+    min_homotopy_gap = 1e9
+    for s_val in torch.linspace(0.0, 1.0, 21, dtype=torch.float64):
+        rad = math.cos(0.5 * math.pi * float(s_val))
+        w_val = math.sin(0.5 * math.pi * float(s_val))
+        for phi_v in torch.linspace(0.0, 2.0 * math.pi, 17, dtype=torch.float64):
+            xv, yv = rad * math.cos(float(phi_v)), rad * math.sin(float(phi_v))
+            H4 = torch.kron(xv * sx + yv * sy, sz) + w_val * torch.kron(I2, sx)
+            ev = torch.linalg.eigvalsh(H4)
+            gap = float((ev[2] - ev[1]).item())  # gap between 2-fold degenerate negative and positive bands
+            min_homotopy_gap = min(min_homotopy_gap, gap)
+
+    # Flat pure-gauge connection in SU(3) (simply connected pi_1=0): F=0 => U(C) = I
     M_steps = 64
     s_grid = torch.linspace(0.0, 2.0 * math.pi, M_steps + 1, dtype=torch.float64)
-    # Closed smooth loop g(s) in SU(3) (simply connected pi_1(SU(3)) = 0, higher-dim Hilbert space)
     L1 = torch.zeros(3, 3, dtype=torch.complex128); L1[0, 1] = 1.0; L1[1, 0] = 1.0
     L4 = torch.zeros(3, 3, dtype=torch.complex128); L4[0, 2] = 1.0; L4[2, 0] = 1.0
     L6 = torch.zeros(3, 3, dtype=torch.complex128); L6[1, 2] = -1j; L6[2, 1] = 1j
@@ -2404,125 +2705,102 @@ def verify_z2_topological_to_continuous_holonomy_transition(seed: int = 89) -> d
         torch.linalg.matrix_exp(1j * (0.7 * torch.sin(s) * L1 + 0.5 * (1.0 - torch.cos(s)) * L4 + 0.4 * torch.sin(2.0 * s) * L6))
         for s in s_grid
     ]
-    # Exact discrete parallel transport of pure-gauge flat connection: product g_0^{-1} g_1 * g_1^{-1} g_2 ... = g_0^{-1} g_M = I
     U_flat = torch.eye(3, dtype=torch.complex128)
     for k in range(M_steps):
-        U_step = gs[k].conj().T @ gs[k + 1]
-        U_flat = U_flat @ U_step
+        U_flat = U_flat @ (gs[k].conj().T @ gs[k + 1])
     flat_holonomy_err = float(torch.linalg.norm(U_flat - torch.eye(3, dtype=torch.complex128)).item())
 
-    # Regime 3: Curved Non-Abelian SU(2) connection F != 0 -> QGL bound + Differentiable Optimal Control
-    # Non-Abelian connection on R^2 control plane (x, y):
-    # A_x(x, y) = -(i/2) * (y * sigma_z + c_mix * sigma_x), A_y(x, y) = +(i/2) * (x * sigma_z + c_mix * sigma_y)
-    # Non-Abelian curvature F_{xy} = d_x A_y - d_y A_x + [A_x, A_y]
-    #   d_x A_y - d_y A_x = i * sigma_z
-    #   [A_x, A_y] = (-1/4) [y sz + c sx, x sz + c sy] = (-1/4) (2i c^2 sz + 2i c x sy - 2i c y sx)
+    # Regime C: Continuous Non-Abelian SU(2) Holonomy under curved F != 0 (QGL + 3 non-commuting gates + fragility!)
     c_mix = 0.6
-
     def _conn_A(x: torch.Tensor, y: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        Ax = -0.5j * (y * sigma_z + c_mix * sigma_x)
-        Ay = 0.5j * (x * sigma_z + c_mix * sigma_y)
-        return Ax, Ay
+        return -0.5j * (y * sz + c_mix * sx), 0.5j * (x * sz + c_mix * sy)
 
     def _curv_Fxy(x: float, y: float) -> torch.Tensor:
-        Ax = -0.5j * (y * sigma_z + c_mix * sigma_x)
-        Ay = 0.5j * (x * sigma_z + c_mix * sigma_y)
-        return 1j * sigma_z + (Ax @ Ay - Ay @ Ax)
+        Ax = -0.5j * (y * sz + c_mix * sx)
+        Ay = 0.5j * (x * sz + c_mix * sy)
+        return 1j * sz + (Ax @ Ay - Ay @ Ax)
 
     def _hs_norm(M: torch.Tensor) -> float:
-        # Normalized Hilbert-Schmidt norm from Impens & Guery-Odelin (2605.28754v1): sqrt(Tr(M^dag M) / N)
         return float(torch.sqrt((M.conj().T @ M).diagonal().real.sum() / M.shape[0]).item())
 
-    # Check QGL on a square loop [0, L] x [0, L] with L = 0.8
-    L_box = 0.8
-    n_seg = 24
-    pts_x, pts_y = [], []
-    for k in range(n_seg):
-        pts_x.append(L_box * k / n_seg); pts_y.append(0.0)
-    for k in range(n_seg):
-        pts_x.append(L_box); pts_y.append(L_box * k / n_seg)
-    for k in range(n_seg):
-        pts_x.append(L_box * (1.0 - k / n_seg)); pts_y.append(L_box)
-    for k in range(n_seg):
-        pts_x.append(0.0); pts_y.append(L_box * (1.0 - k / n_seg))
-    pts_x.append(0.0); pts_y.append(0.0)
-
+    # QGL check on square loop [0, 0.8]^2
+    L_box, n_seg = 0.8, 24
+    pts_x = [L_box * k / n_seg for k in range(n_seg)] + [L_box] * n_seg + [L_box * (1.0 - k / n_seg) for k in range(n_seg)] + [0.0] * (n_seg + 1)
+    pts_y = [0.0] * n_seg + [L_box * k / n_seg for k in range(n_seg)] + [L_box] * n_seg + [L_box * (1.0 - k / n_seg) for k in range(n_seg)] + [0.0]
     U_box = torch.eye(2, dtype=torch.complex128)
     for k in range(len(pts_x) - 1):
-        xm = 0.5 * (pts_x[k] + pts_x[k + 1])
-        ym = 0.5 * (pts_y[k] + pts_y[k + 1])
-        dx_k = pts_x[k + 1] - pts_x[k]
-        dy_k = pts_y[k + 1] - pts_y[k]
+        xm, ym = 0.5 * (pts_x[k] + pts_x[k + 1]), 0.5 * (pts_y[k] + pts_y[k + 1])
         Ax, Ay = _conn_A(torch.tensor(xm, dtype=torch.float64), torch.tensor(ym, dtype=torch.float64))
-        U_box = torch.linalg.matrix_exp(Ax * dx_k + Ay * dy_k) @ U_box
-    # Exact ||log_min U||_HS for SU(2): eigenvalues exp(+/- i alpha) => ||log_min U||_HS = |alpha|
-    evals_u = torch.linalg.eigvals(U_box)
-    angles_u = torch.angle(evals_u)
+        U_box = torch.linalg.matrix_exp(Ax * (pts_x[k + 1] - pts_x[k]) + Ay * (pts_y[k + 1] - pts_y[k])) @ U_box
+    angles_u = torch.angle(torch.linalg.eigvals(U_box))
     log_u_hs = float(torch.sqrt((angles_u * angles_u).mean()).item())
-
-    # Surface integral of ||F_xy||_HS over [0, L]^2
     n_g = 24
     ds = (L_box / n_g) ** 2
-    flux_bound = 0.0
-    for i in range(n_g):
-        for j in range(n_g):
-            flux_bound += _hs_norm(_curv_Fxy((i + 0.5) * L_box / n_g, (j + 0.5) * L_box / n_g)) * ds
+    flux_bound = sum(_hs_norm(_curv_Fxy((i + 0.5) * L_box / n_g, (j + 0.5) * L_box / n_g)) * ds for i in range(n_g) for j in range(n_g))
 
-    # Differentiable Optimal Control on continuous manifold of closed control loops -> target SU(2) gate!
-    # Target arbitrary non-Abelian gate in SU(2) (e.g. Hadamard-like + phase rotation)
-    U_target = torch.linalg.matrix_exp(-0.5j * (0.9 * sigma_x - 0.65 * sigma_y + 0.8 * sigma_z))
-    # Parameterize a smooth closed loop by 2-harmonic Fourier control coefficients (a_x, b_x, a_y, b_y)
-    ctrl = nn.Parameter(torch.tensor([0.7, 0.2, 0.1, 0.7, 0.15, -0.1, 0.2, 0.1], dtype=torch.float64))
+    # Synthesize 3 non-commuting SU(2) holonomic gates via differentiable path optimization
     t_loop = torch.linspace(0.0, 2.0 * math.pi, 33, dtype=torch.float64)
-    opt_h = torch.optim.Adam([ctrl], lr=0.06)
-
     def _loop_holonomy(c: torch.Tensor) -> torch.Tensor:
         xs = c[0] * torch.cos(t_loop) + c[1] * torch.sin(t_loop) + c[2] * torch.cos(2 * t_loop) + c[3] * torch.sin(2 * t_loop)
         ys = c[4] * torch.cos(t_loop) + c[5] * torch.sin(t_loop) + c[6] * torch.cos(2 * t_loop) + c[7] * torch.sin(2 * t_loop)
-        xs = xs - xs[0]
-        ys = ys - ys[0]
+        xs = xs - xs[0]; ys = ys - ys[0]
         U = torch.eye(2, dtype=torch.complex128)
         for k in range(len(t_loop) - 1):
-            xm = 0.5 * (xs[k] + xs[k + 1])
-            ym = 0.5 * (ys[k] + ys[k + 1])
-            Ax, Ay = _conn_A(xm, ym)
-            gen = Ax * (xs[k + 1] - xs[k]) + Ay * (ys[k + 1] - ys[k])
-            U = torch.linalg.matrix_exp(gen) @ U
+            Ax, Ay = _conn_A(0.5 * (xs[k] + xs[k + 1]), 0.5 * (ys[k] + ys[k + 1]))
+            U = torch.linalg.matrix_exp(Ax * (xs[k + 1] - xs[k]) + Ay * (ys[k + 1] - ys[k])) @ U
         return U
 
-    for _ in range(120):
-        opt_h.zero_grad()
-        U_cur = _loop_holonomy(ctrl)
-        # Gate infidelity: 1 - |Tr(U_target^dag U_cur)| / 2
-        tr = (U_target.conj().T @ U_cur).diagonal().sum()
-        fid = 0.5 * torch.sqrt((tr.real * tr.real + tr.imag * tr.imag).clamp(min=1e-18))
-        loss = 1.0 - fid
-        loss.backward()
-        opt_h.step()
-
-    with torch.no_grad():
-        U_opt = _loop_holonomy(ctrl)
-        tr_opt = (U_target.conj().T @ U_opt).diagonal().sum()
-        gate_fidelity = float((0.5 * torch.abs(tr_opt)).item())
+    targets = [
+        torch.linalg.matrix_exp(-0.5j * (1.2 * sx)),                                    # X-rotation gate
+        torch.linalg.matrix_exp(-0.5j * (0.9 * sx + 0.9 * sz)),                         # Hadamard-like gate
+        torch.linalg.matrix_exp(-0.5j * (0.6 * sx - 0.7 * sy + 0.8 * sz)),              # General SU(2) gate
+    ]
+    fids = []
+    fragilities = []
+    for U_tgt in targets:
+        ctrl = nn.Parameter(torch.tensor([0.7, 0.2, 0.1, 0.7, 0.15, -0.1, 0.2, 0.1], dtype=torch.float64))
+        opt_h = torch.optim.Adam([ctrl], lr=0.06)
+        for _ in range(130):
+            opt_h.zero_grad()
+            Uc = _loop_holonomy(ctrl)
+            tr = (U_tgt.conj().T @ Uc).diagonal().sum()
+            fid = 0.5 * torch.sqrt((tr.real * tr.real + tr.imag * tr.imag).clamp(min=1e-18))
+            (1.0 - fid).backward()
+            opt_h.step()
+        with torch.no_grad():
+            Uo = _loop_holonomy(ctrl)
+            f_opt = float((0.5 * torch.abs((U_tgt.conj().T @ Uo).diagonal().sum())).item())
+            fids.append(f_opt)
+            # Measure continuous fragility under eps = 0.08 control loop perturbation (price of trainability!)
+            Up = _loop_holonomy(ctrl + 0.08 * torch.randn_like(ctrl))
+            f_pert = float((0.5 * torch.abs((U_tgt.conj().T @ Up).diagonal().sum())).item())
+            fragilities.append(f_opt - f_pert)
 
     return {
+        "berry_equator_phase_err": berry_eq_phase_err,
         "z2_rigidity_max_err": z2_max_err,
+        "z2_class_flips": float(z2_class_flips),
+        "homotopy_min_spectral_gap": min_homotopy_gap,
         "flat_higher_dim_holonomy_err": flat_holonomy_err,
         "qgl_log_u_hs": log_u_hs,
         "qgl_curvature_flux_bound": flux_bound,
-        "qgl_ratio_lhs_over_rhs": log_u_hs / max(flux_bound, 1e-12),
-        "opt_nonabelian_gate_fidelity": gate_fidelity,
+        "min_3gate_fidelity": min(fids),
+        "continuous_holonomy_fragility_drop": float(sum(fragilities) / len(fragilities)),
     }
 
 
 def verify_v11_six_pillar_non_breaking_and_naive_intensity_failure(seed: int = 97) -> dict[str, float]:
-    """Verify:
-      A. Simultaneous 24-layer composition of ALL v6-v10 mechanisms PLUS v11 UnitaryPhaseLayerSO2
-         (PAT 4-bit + irrational slope) preserves EVERY linear and nonlinear invariant of all 6 pillars
-         (0 breakage).
-      B. Negative counterexample proving WHY naive internal |Ux|^2 intensity squaring (2201.08964 /
-         2212.11278v3) MUST NOT be placed inside hidden layers: it destroys sign parity (-x -> +x),
-         collapses MHE angular geometry, and breaks orthogonal SO(k) sheaf transport!
+    """Rigorous Multi-Step (25-step!) 24-Layer 6-Pillar Non-Breaking Verification + TWO Negative Proofs:
+      A. Runs 25 REAL optimization steps on 24 layers with ALL v6-v11 mechanisms active simultaneously
+         (Butterfly SO(32) + Li 2026 PositiveOutputScale + v11 PAT UnitaryPhaseLayerSO2 inside residual
+         branches phase_op/phase_ffn + Scale-Invariant CAGrad K=2 + Ito-Dechant Tracker + Amari Fisher NG
+         + Bodnar Normalized Delta_F on 8 dense checkpoints + Margin-Gated FP32 lm_head):
+         Requirements: loss_task strictly drops (>= 25%), ALL 6 pillar invariants remain unbroken at step 25!
+      B. Negative Proof 1 (Residual-Stream Placement Bug): proves why rotating the residual stream directly
+         (h = phase(h)) distorts inter-layer transport much worse than placing phase_op/phase_ffn inside
+         residual branches (h = h + phase(branch(h)))!
+      C. Negative Proof 2 (Internal |Ux|^2 Blocking): proves naive internal |Ux|^2 causes 100% parity
+         collapse and severe MHE distortion (>0.50).
     """
     from cloud_job.run_cloud_v8_cagrad_margin_24l import _assign_flat_grad, _flatten_grads
     from src.voltron_model import Lfm3Layer, Lfm3MinimalConfig, RMSNorm, compute_rope_cos_sin
@@ -2567,17 +2845,18 @@ def verify_v11_six_pillar_non_breaking_and_naive_intensity_failure(seed: int = 9
             adapt_w2=False,
             separate_w1_w3=True,
             use_positive_output_scale=True,
+            use_unitary_phase=True,
+            phase_bits=4,
+            phase_subpixels=16,
         )
         for lyr in base_layers
     ]
-    # Add Pillar 3 UnitaryPhaseLayerSO2 (PAT 4-bit + irrational slope) on every 4th checkpoint boundary!
-    phase_layers = [UnitaryPhaseLayerSO2(cfg.hidden_size, phase_bits=4, n_subpixels=16) for _ in range(6)]
     params = [
         p
         for ql in qoft_layers
-        for mod in (ql.gauge_frames() + ql.output_scales())
+        for mod in (ql.gauge_frames() + ql.output_scales() + ql.phase_layers())
         for p in mod.parameters()
-    ] + [pl.theta for pl in phase_layers]
+    ]
     for p in params:
         p.requires_grad_(True)
 
@@ -2586,51 +2865,68 @@ def verify_v11_six_pillar_non_breaking_and_naive_intensity_failure(seed: int = 9
     rope = {lt: compute_rope_cos_sin(cfg, lt, pos, torch.device("cpu"), torch.float32) for lt in ("full_attention", "sliding_attention")}
     norm_head = RMSNorm(D, eps=cfg.norm_eps)
     lm_w = torch.randn(V, D) / math.sqrt(D)
-    x_e = torch.randn(B, T, D, requires_grad=True)
-
+    x_e = torch.randn(B, T, D)
     dense_set = set(SHEAF_CKPT_LAYERS_DENSE)
-    h = x_e
-    stu_ckpts = []
-    for lidx, ql in enumerate(qoft_layers):
-        h = ql(h, rope_cache=rope)
-        if lidx % 4 == 3:
-            h = phase_layers[lidx // 4](h)
-        if lidx in dense_set:
-            stu_ckpts.append(h)
-    ref_ckpts = [c.detach() + 0.08 * torch.randn_like(c) for c in stu_ckpts]
 
-    loss_task, loss_sheaf, metrics = compute_opd_sheaf_cagrad_losses(
-        h,
-        ref_ckpts[-1],
-        norm_head,
-        lm_w,
-        stu_ckpts=stu_ckpts,
-        ref_ckpts=ref_ckpts,
-        is_student_onpolicy=True,
-        rev_kl_weight=0.5,
-        lambda_h=0.25,
-        lambda_cos=0.30,
-        lambda_margin=0.0,
-        use_dirichlet_sheaf=True,
-    )
-    g_task = _flatten_grads(params, torch.autograd.grad(loss_task, params, retain_graph=True, allow_unused=True))
-    g_sheaf = _flatten_grads(params, torch.autograd.grad(loss_sheaf, params, allow_unused=True))
-    d_comb, ca_info = cagrad_2task_combine(g_task, g_sheaf, c=0.5)
+    # Create coherent teacher reference checkpoints (perturbed smoothly from initial student pass)
+    with torch.no_grad():
+        h_ref = x_e
+        ref_ckpts = []
+        for lidx, ql in enumerate(qoft_layers):
+            h_ref = ql(h_ref, rope_cache=rope)
+            if lidx in dense_set:
+                ref_ckpts.append(h_ref + 0.12 * torch.randn_like(h_ref))
 
     tracker = ThermodynamicLearningTracker(ema_beta=0.9, damping=1e-4)
     precond = FisherNaturalPreconditioner(ema_beta=0.9, damping=1e-3, max_fisher_step=0.25)
-    tracker.begin_step(params, grad_free_energy=g_task)
-    _assign_flat_grad(params, d_comb)
-    precond.precondition_grads(params, lr=1e-3)
-    opt = torch.optim.SGD(params, lr=1e-3)
-    opt.step()
-    trec = tracker.end_step(
-        params,
-        grad_free_energy=g_task,
-        free_energy_before=metrics["loss_task"],
-        student_entropy=metrics["entropy_student"],
-        teacher_entropy=metrics["entropy_teacher"],
-    )
+    opt = torch.optim.Adam(params, lr=0.015)
+
+    loss_start = None
+    loss_end = None
+    last_trec = None
+    last_ca = None
+    last_h = None
+    for step in range(25):
+        opt.zero_grad(set_to_none=True)
+        h = x_e
+        stu_ckpts = []
+        for lidx, ql in enumerate(qoft_layers):
+            h = ql(h, rope_cache=rope)
+            if lidx in dense_set:
+                stu_ckpts.append(h)
+        loss_task, loss_sheaf, metrics = compute_opd_sheaf_cagrad_losses(
+            h,
+            ref_ckpts[-1],
+            norm_head,
+            lm_w,
+            stu_ckpts=stu_ckpts,
+            ref_ckpts=ref_ckpts,
+            is_student_onpolicy=True,
+            rev_kl_weight=0.5,
+            lambda_h=0.25,
+            lambda_cos=0.30,
+            lambda_margin=0.0,
+            use_dirichlet_sheaf=True,
+        )
+        if step == 0:
+            loss_start = float(loss_task.item())
+        loss_end = float(loss_task.item())
+        g_task = _flatten_grads(params, torch.autograd.grad(loss_task, params, retain_graph=True, allow_unused=True))
+        g_sheaf = _flatten_grads(params, torch.autograd.grad(loss_sheaf, params, allow_unused=True))
+        d_comb, ca_info = cagrad_2task_combine(g_task, g_sheaf, c=0.5)
+        tracker.begin_step(params, grad_free_energy=g_task)
+        _assign_flat_grad(params, d_comb)
+        precond.precondition_grads(params, lr=0.015)
+        opt.step()
+        last_trec = tracker.end_step(
+            params,
+            grad_free_energy=g_task,
+            free_energy_before=metrics["loss_task"],
+            student_entropy=metrics["entropy_student"],
+            teacher_entropy=metrics["entropy_teacher"],
+        )
+        last_ca = ca_info
+        last_h = h.detach()
 
     max_base_delta = max(
         float((p.detach() - p0).abs().max().item())
@@ -2638,48 +2934,58 @@ def verify_v11_six_pillar_non_breaking_and_naive_intensity_failure(seed: int = 9
     )
     max_ortho = max(
         max(f.ortho_error() for ql in qoft_layers for f in ql.gauge_frames()),
-        max(pl.ortho_error() for pl in phase_layers),
+        max(pl.ortho_error() for ql in qoft_layers for pl in ql.phase_layers()),
     )
     min_det = min(
         min(f.min_det() for ql in qoft_layers for f in ql.gauge_frames()),
-        min(pl.det() for pl in phase_layers),
+        min(pl.min_det() for ql in qoft_layers for pl in ql.phase_layers()),
     )
     W_test = torch.randn(32, D)
-    W_phase_rot = phase_layers[0](W_test).detach()
+    W_phase_rot = qoft_layers[0].phase_op(W_test).detach()
     mhe_phase = compute_hyperspherical_energy_drift(W_phase_rot, W_test, s=2.0)
 
-    # Part B: Negative Counterexample - what breaks if naive |Ux|^2 is injected inside hidden layers!
+    # Negative Proof 1: Compare residual-branch placement vs buggy residual-stream placement under 0.4 rad phase
+    with torch.no_grad():
+        h0 = torch.randn(16, D)
+        branch = 0.15 * torch.randn(16, D)
+        ph_bug = UnitaryPhaseLayerSO2(D, phase_bits=4, n_subpixels=16)
+        ph_bug.theta.fill_(0.40)
+        h_branch_mod = h0 + ph_bug(branch)
+        h_stream_bug = ph_bug(h0 + branch)
+        h_clean = h0 + branch
+        branch_rel_drift = float(((h_branch_mod - h_clean).norm() / h_clean.norm()).item())
+        stream_bug_rel_drift = float(((h_stream_bug - h_clean).norm() / h_clean.norm()).item())
+
+    # Negative Proof 2: Internal |Ux|^2 parity collapse & MHE distortion
     W_naive_sq = W_phase_rot.pow(2)
     mhe_naive_sq = compute_hyperspherical_energy_drift(W_naive_sq, W_test, s=2.0)
-    # Parity test: unitary phase layer has f(-x) + f(x) == 0; naive |x|^2 has f(-x) == f(x) (100% parity collapse!)
     x_probe = torch.randn(16, D)
-    unitary_parity_err = float((phase_layers[0](-x_probe) + phase_layers[0](x_probe)).abs().max().item())
+    unitary_parity_err = float((qoft_layers[0].phase_op(-x_probe) + qoft_layers[0].phase_op(x_probe)).abs().max().item())
     naive_sq_parity_err = float((((-x_probe).pow(2) + x_probe.pow(2)).norm() / (2.0 * x_probe.pow(2).norm())).item())
 
     with torch.no_grad():
-        hs_n = norm_head(h.detach()) * 4.0
+        hs_n = norm_head(last_h) * 4.0
         z_fp32 = F.linear(hs_n.float(), lm_w.float())
         z_mg, _ = margin_gated_fp32_head_logits(hs_n, lm_w, margin_tau=0.25)
         mg_flips = int((z_mg.argmax(dim=-1) != z_fp32.argmax(dim=-1)).sum().item())
 
     return {
+        "loss_task_start": float(loss_start),
+        "loss_task_end": float(loss_end),
+        "loss_reduction_pct": 100.0 * (loss_start - loss_end) / max(loss_start, 1e-12),
         "p1_base_delta": max_base_delta,
         "p2_p3_max_ortho_err": max_ortho,
         "p2_p3_min_det": min_det,
-        "p3_phase_grad_norm": float(torch.cat([pl.theta.grad.detach().reshape(-1) for pl in phase_layers]).norm().item()),
         "p3_unitary_mhe_cos_drift": mhe_phase["max_cosine_drift"],
         "p3_unitary_parity_err": unitary_parity_err,
-        "p4_pyth_ortho_err": trec["pythagorean_ortho_err"],
-        "p4_thermo_eta": trec["thermo_efficiency_eta"],
-        "p4_direction_ok": trec["direction_ok"],
-        "p5_cagrad_dot_task": ca_info["dot_g1"],
-        "p5_cagrad_dot_sheaf": ca_info["dot_g2"],
+        "p4_pyth_ortho_err": last_trec["pythagorean_ortho_err"],
+        "p4_thermo_eta": last_trec["thermo_efficiency_eta"],
+        "p4_direction_ok": last_trec["direction_ok"],
+        "p5_cagrad_dot_task": last_ca["dot_g1"],
+        "p5_cagrad_dot_sheaf": last_ca["dot_g2"],
         "p5_mg_fp32_flips": float(mg_flips),
+        "residual_branch_drift": branch_rel_drift,
+        "residual_stream_bug_drift": stream_bug_rel_drift,
         "naive_sq_mhe_cos_drift": mhe_naive_sq["max_cosine_drift"],
         "naive_sq_parity_collapse": naive_sq_parity_err,
     }
-
-
-
-
-

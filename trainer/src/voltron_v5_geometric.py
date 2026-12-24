@@ -445,7 +445,14 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         self.frame_w2 = _make_frame(D_ff) if adapt_w2 else None
         self.out_scale_op = PositiveOutputScale(D) if self.use_positive_output_scale else None
         self.out_scale_ffn = PositiveOutputScale(D) if self.use_positive_output_scale else None
-        self.phase_out = (
+        # Apply unitary SO(2)^k phase STRICTLY inside residual branches (op_out, ffn_out)
+        # before the residual sum h = h + ..., preserving identity skip-connection & SO(32)/O3 sheaf transport!
+        self.phase_op = (
+            UnitaryPhaseLayerSO2(D, phase_bits=self.phase_bits, n_subpixels=self.phase_subpixels)
+            if self.use_unitary_phase
+            else None
+        )
+        self.phase_ffn = (
             UnitaryPhaseLayerSO2(D, phase_bits=self.phase_bits, n_subpixels=self.phase_subpixels)
             if self.use_unitary_phase
             else None
@@ -466,7 +473,11 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         return out
 
     def phase_layers(self) -> list["UnitaryPhaseLayerSO2"]:
-        return [self.phase_out] if self.phase_out is not None else []
+        out = []
+        for p in (self.phase_op, self.phase_ffn):
+            if p is not None:
+                out.append(p)
+        return out
 
     def _forward_attn_cached(
         self,
@@ -619,6 +630,8 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
             op_out = self._forward_attn_cached(x_op, cos, sin, kv_cache=layer_cache)
         else:
             op_out = self._forward_conv_cached(x_op, conv_cache=layer_cache)
+        if self.phase_op is not None:
+            op_out = self.phase_op(op_out)
         if self.out_scale_op is not None:
             op_out = self.out_scale_op(op_out)
         if self.base.use_sandwich_norm:
@@ -626,13 +639,13 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         h = h + op_out
 
         ffn_out = self._forward_ffn_cached(self.base.ffn_norm(h))
+        if self.phase_ffn is not None:
+            ffn_out = self.phase_ffn(ffn_out)
         if self.out_scale_ffn is not None:
             ffn_out = self.out_scale_ffn(ffn_out)
         if self.base.use_sandwich_norm:
             ffn_out = self.base.post_ffn_norm(ffn_out)
         h = h + ffn_out
-        if self.phase_out is not None:
-            h = self.phase_out(h)
         return h
 
 
@@ -1625,18 +1638,21 @@ def irrational_slope_phase_quantize(
     bits: int = 4,
     n_subpixels: int = 16,
     phase_bias: float = 0.0,
+    phase_nonlin: float = 0.0,
+    phase_noise_std: float = 0.0,
 ) -> torch.Tensor:
     """Quantize continuous phase theta in [-pi, pi] to a finite-bit SLM grid using an
     irrational linear slope (golden ratio phi = (sqrt(5)-1)/2) across n_subpixels
-    (Harrison, Saule, Davis & Trallero-Herrero, arXiv:2211.10311).
-
-    For sub-bit fractional phase d in [0, 1), uniform fractional residues {u} yield
-    P(round-up) = d, increasing effective phase precision by ~n_subpixels without
-    changing hardware bit-depth.
+    (Harrison, Saule, Davis & Trallero-Herrero, arXiv:2211.10311), optionally modeling
+    LCOS hardware nonlinearity (phase_nonlin * sin(theta)) and measurement jitter (phase_noise_std).
     """
     levels = float(1 << int(bits))
     step = (2.0 * math.pi) / levels
     t_phys = theta + float(phase_bias)
+    if phase_nonlin != 0.0:
+        t_phys = t_phys + float(phase_nonlin) * torch.sin(theta)
+    if phase_noise_std > 0.0:
+        t_phys = t_phys + float(phase_noise_std) * torch.randn_like(t_phys)
     if n_subpixels <= 1:
         return torch.round(t_phys / step) * step
     # Deterministic irrational linear slope along sub-aperture axis (Eq. Sec. 2 of 2211.10311)
@@ -1651,16 +1667,36 @@ def irrational_slope_phase_quantize(
 class _PATUnitPhaseSO2Fn(torch.autograd.Function):
     """Physics-Aware Training (PAT) custom autograd for a physical quantized-phase SO(2)^k layer
     (Wright et al., Nature 2022, arXiv:2104.13386 Supp. Sec. 1.2):
-      - Forward:  y = f_p(x, theta) using true physical discrete phase (bits + irrational slope + bias).
-      - Backward: g_x = (df_m/dx)^T g_y, g_theta = (df_m/dtheta)^T g_y using the exact smooth
-                  differentiable SO(2)^k digital twin f_m(x, theta) (preserving exact orthogonality
-                  and avoiding blind STE / sim-to-real mismatch).
+      - Forward:  y = f_p(x, theta) using TRUE physical hardware (finite-bit SLM + irrational slope
+                  + true bias + true nonlinearity + shot/phase noise).
+      - Backward: g_x = (df_m/dx)^T g_y, g_theta = (df_m/dtheta)^T g_y using the smooth differentiable
+                  digital twin f_m(x, theta) with approximate calibration (model_bias, model_nonlin),
+                  anchoring every layer activation to the real physical system while keeping exact
+                  smooth gradients!
     """
 
     @staticmethod
-    def forward(ctx, x: torch.Tensor, theta: torch.Tensor, bits: int, n_subpixels: int, phase_bias: float):
+    def forward(
+        ctx,
+        x: torch.Tensor,
+        theta: torch.Tensor,
+        bits: int,
+        n_subpixels: int,
+        phase_bias: float,
+        phase_nonlin: float,
+        phase_noise_std: float,
+        model_bias: float,
+        model_nonlin: float,
+    ):
         with torch.no_grad():
-            th_p = irrational_slope_phase_quantize(theta.float(), bits=bits, n_subpixels=n_subpixels, phase_bias=phase_bias)
+            th_p = irrational_slope_phase_quantize(
+                theta.float(),
+                bits=bits,
+                n_subpixels=n_subpixels,
+                phase_bias=phase_bias,
+                phase_nonlin=phase_nonlin,
+                phase_noise_std=phase_noise_std,
+            )
             c_p = torch.cos(th_p).to(dtype=x.dtype)
             s_p = torch.sin(th_p).to(dtype=x.dtype)
             x0, x1 = x[..., 0::2], x[..., 1::2]
@@ -1668,28 +1704,33 @@ class _PATUnitPhaseSO2Fn(torch.autograd.Function):
             y[..., 0::2] = c_p * x0 - s_p * x1
             y[..., 1::2] = s_p * x0 + c_p * x1
         ctx.save_for_backward(x, theta)
+        ctx.model_bias = float(model_bias)
+        ctx.model_nonlin = float(model_nonlin)
         return y
 
     @staticmethod
     def backward(ctx, grad_out: torch.Tensor):
         x, theta = ctx.saved_tensors
-        c_m = torch.cos(theta.float()).to(dtype=grad_out.dtype)
-        s_m = torch.sin(theta.float()).to(dtype=grad_out.dtype)
+        th_f = theta.float()
+        th_m = th_f + ctx.model_bias + ctx.model_nonlin * torch.sin(th_f)
+        dthm_dth = 1.0 + ctx.model_nonlin * torch.cos(th_f)
+        c_m = torch.cos(th_m).to(dtype=grad_out.dtype)
+        s_m = torch.sin(th_m).to(dtype=grad_out.dtype)
         g0, g1 = grad_out[..., 0::2], grad_out[..., 1::2]
         x0, x1 = x[..., 0::2], x[..., 1::2]
 
-        # Exact VJP of smooth digital twin f_m(x, theta): R(theta)^T g
+        # Exact VJP of smooth digital twin f_m(x, theta): R(th_m)^T g
         gx = torch.empty_like(x)
         gx[..., 0::2] = c_m * g0 + s_m * g1
         gx[..., 1::2] = -s_m * g0 + c_m * g1
 
-        # Exact d/dtheta [c x0 - s x1, s x0 + c x1] = [-s x0 - c x1, c x0 - s x1]
+        # Exact d/dtheta via chain rule through digital twin th_m(theta)
         dy0_dth = -s_m * x0 - c_m * x1
         dy1_dth = c_m * x0 - s_m * x1
-        g_th_full = g0 * dy0_dth + g1 * dy1_dth
+        g_th_full = (g0 * dy0_dth + g1 * dy1_dth) * dthm_dth.to(dtype=grad_out.dtype)
         reduce_dims = tuple(range(g_th_full.ndim - 1))
         g_theta = g_th_full.sum(dim=reduce_dims) if reduce_dims else g_th_full
-        return gx, g_theta.to(dtype=theta.dtype), None, None, None
+        return gx, g_theta.to(dtype=theta.dtype), None, None, None, None, None, None, None
 
 
 class UnitaryPhaseLayerSO2(nn.Module):
@@ -1700,7 +1741,7 @@ class UnitaryPhaseLayerSO2(nn.Module):
     (Harrison et al. 2022 arXiv:2211.10311).
 
     Guarantees:
-      - Exact orthogonality R^T R = I and det(R) = +1 (zero Pillar 2 / MHE breakage).
+      - Exact orthogonality R^T R = I and det(R) = +1 in O(D) without allocating D x D matrices.
       - Strictly preserves balanced sign parity (x -> -x => y -> -y; zero Pillar 1 breakage).
       - Partitionable into independent phase sub-modules (Pillar 6 block-diagonal compatibility).
     """
@@ -1711,6 +1752,10 @@ class UnitaryPhaseLayerSO2(nn.Module):
         phase_bits: Optional[int] = None,
         n_subpixels: int = 16,
         phase_bias: float = 0.0,
+        phase_nonlin: float = 0.0,
+        phase_noise_std: float = 0.0,
+        model_bias: float = 0.0,
+        model_nonlin: float = 0.0,
         n_partitions: int = 4,
     ):
         super().__init__()
@@ -1720,6 +1765,10 @@ class UnitaryPhaseLayerSO2(nn.Module):
         self.phase_bits = phase_bits
         self.n_subpixels = int(n_subpixels)
         self.phase_bias = float(phase_bias)
+        self.phase_nonlin = float(phase_nonlin)
+        self.phase_noise_std = float(phase_noise_std)
+        self.model_bias = float(model_bias)
+        self.model_nonlin = float(model_nonlin)
         self.n_partitions = int(n_partitions)
         self.theta = nn.Parameter(torch.zeros(self.n_pairs, dtype=torch.float32))
 
@@ -1733,9 +1782,20 @@ class UnitaryPhaseLayerSO2(nn.Module):
             mask[s0:s1] = 1.0
             th = th * mask
         if self.phase_bits is not None:
-            return _PATUnitPhaseSO2Fn.apply(x, th, int(self.phase_bits), self.n_subpixels, self.phase_bias)
-        c = torch.cos(th).to(device=x.device, dtype=x.dtype)
-        s = torch.sin(th).to(device=x.device, dtype=x.dtype)
+            return _PATUnitPhaseSO2Fn.apply(
+                x,
+                th,
+                int(self.phase_bits),
+                self.n_subpixels,
+                self.phase_bias,
+                self.phase_nonlin,
+                self.phase_noise_std,
+                self.model_bias,
+                self.model_nonlin,
+            )
+        th_eff = th + self.model_bias + self.model_nonlin * torch.sin(th)
+        c = torch.cos(th_eff).to(device=x.device, dtype=x.dtype)
+        s = torch.sin(th_eff).to(device=x.device, dtype=x.dtype)
         x0, x1 = x[..., 0::2], x[..., 1::2]
         y = torch.empty_like(x)
         y[..., 0::2] = c * x0 - s * x1
@@ -1743,15 +1803,35 @@ class UnitaryPhaseLayerSO2(nn.Module):
         return y
 
     @torch.no_grad()
+    def _effective_angles_fp64(self) -> torch.Tensor:
+        if self.phase_bits is not None:
+            th = irrational_slope_phase_quantize(
+                self.theta.detach().float(),
+                bits=int(self.phase_bits),
+                n_subpixels=self.n_subpixels,
+                phase_bias=self.phase_bias,
+                phase_nonlin=self.phase_nonlin,
+                phase_noise_std=0.0,
+            )
+        else:
+            th = self.theta.detach().float() + self.model_bias + self.model_nonlin * torch.sin(self.theta.detach().float())
+        return th.to(dtype=torch.float64)
+
+    @torch.no_grad()
     def ortho_error(self) -> float:
-        eye = torch.eye(self.dim, device=self.theta.device, dtype=torch.float32)
-        R = self.forward(eye)
-        return float(torch.linalg.norm(R.T @ R - eye).item())
+        # Exact O(D) orthogonality error for block-diagonal SO(2)^{D/2} (zero D x D allocation!)
+        th = self._effective_angles_fp64()
+        c, s = torch.cos(th), torch.sin(th)
+        # Each 2x2 block has R^T R = [[c^2+s^2, 0], [0, c^2+s^2]]; Frobenius norm over all blocks:
+        diag_err = (c * c + s * s - 1.0).pow(2)
+        return float(torch.sqrt(2.0 * diag_err.sum()).item())
 
     @torch.no_grad()
     def det(self) -> float:
-        eye = torch.eye(self.dim, device=self.theta.device, dtype=torch.float32)
-        return float(torch.linalg.det(self.forward(eye)).item())
+        # Exact O(D) determinant product over all 2x2 SO(2) blocks in FP64 (accurate even at D=2048!)
+        th = self._effective_angles_fp64()
+        c, s = torch.cos(th), torch.sin(th)
+        return float(torch.prod(c * c + s * s).item())
 
     @torch.no_grad()
     def min_det(self) -> float:

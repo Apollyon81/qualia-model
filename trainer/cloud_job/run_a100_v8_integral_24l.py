@@ -607,7 +607,8 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                 ("frame_w2", ql.frame_w2),
                 ("out_scale_op", ql.out_scale_op),
                 ("out_scale_ffn", ql.out_scale_ffn),
-                ("phase_out", ql.phase_out),
+                ("phase_op", ql.phase_op),
+                ("phase_ffn", ql.phase_ffn),
             ]:
                 if mod is None:
                     continue
@@ -725,7 +726,8 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                 ("frame_w2", ql.frame_w2),
                 ("out_scale_op", ql.out_scale_op),
                 ("out_scale_ffn", ql.out_scale_ffn),
-                ("phase_out", ql.phase_out),
+                ("phase_op", ql.phase_op),
+                ("phase_ffn", ql.phase_ffn),
             ]:
                 if mod is None:
                     continue
@@ -762,7 +764,8 @@ async def run_experiment(args: argparse.Namespace) -> dict:
             ("frame_w1", ql.frame_w1),
             ("frame_w3", ql.frame_w3),
             ("frame_w2", ql.frame_w2),
-            ("phase_out", ql.phase_out),
+            ("phase_op", ql.phase_op),
+            ("phase_ffn", ql.phase_ffn),
         ]:
             if f is None:
                 continue
@@ -770,7 +773,7 @@ async def run_experiment(args: argparse.Namespace) -> dict:
             for p in f.parameters():
                 p.data = p.data.float()
                 p.requires_grad_(True)
-                if args.init_adapter and fname not in ("frame_w2", "phase_out"):
+                if args.init_adapter and fname not in ("frame_w2", "phase_op", "phase_ffn"):
                     geom_loaded_params.append(p)
                 else:
                     geom_new_params.append(p)

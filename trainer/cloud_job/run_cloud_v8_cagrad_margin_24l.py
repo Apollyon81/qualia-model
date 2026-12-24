@@ -128,7 +128,8 @@ def _safe_save_adapter(
             ("frame_w2", ql.frame_w2),
             ("out_scale_op", ql.out_scale_op),
             ("out_scale_ffn", ql.out_scale_ffn),
-            ("phase_out", ql.phase_out),
+            ("phase_op", ql.phase_op),
+            ("phase_ffn", ql.phase_ffn),
         ]:
             if mod is None:
                 continue

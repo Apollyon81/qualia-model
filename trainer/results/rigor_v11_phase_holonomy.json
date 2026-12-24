@@ -3,66 +3,66 @@
   "records": [
     {
       "test_id": "T34",
-      "pillar": "P3<->P2<->P5: PAT (2104.13386) + Irrational-Slope SLM (2211.10311) on SO(2)^k (2212.09975)",
+      "pillar": "P3<->P2<->P5: Rayleigh-Sommerfeld + 5-Task PDNN (2601.17742) + Noisy Nonlinear PAT (2104.13386) + SLM (2211.10311)",
       "metric_name": "physical_mse_insilico_vs_pat",
-      "before_val": 0.24004,
-      "after_val": 0.00043,
+      "before_val": 0.03231,
+      "after_val": 0.00164,
       "passed": true,
-      "summary": "Irrational-slope 4-bit SLM err 0.1065->0.00255 (41.8x gain); PAT cuts hardware MSE 0.2400->0.0004 (-99.8%, ortho=1.6e-07)"
+      "summary": "SLM irrat gain=41.8x; RS+nonlinear noisy PAT MSE 0.0323->0.0016 (-94.9%, ortho=4.2e-16); 5-task PDNN min_corr=0.919 (comb=0.974)"
     },
     {
       "test_id": "T35",
-      "pillar": "P3 I/O Readout: 4-Step PSI (2506.10602), Balanced (2212.09975) & Spatiotemporal H1 (2608.26445v1)",
-      "metric_name": "max_phase_readout_err_rad",
-      "before_val": 0.5,
-      "after_val": 4.441e-16,
+      "pillar": "P3 I/O Severe: 30dB PSI+Zernike6 (2506.10602), QPI Wrap (2201.08964), Mixed +/-1 H1 Adam (2608.26445v1) & Res (2212.11278v3)",
+      "metric_name": "st_mixed_adam_phase_rms_rad",
+      "before_val": 0.9091,
+      "after_val": 0.03323,
       "passed": true,
-      "summary": "4-step PSI err=4.4e-16 (gamma=0.71); Balanced err=0.0e+00 vs naive |x|^2 sign acc=0.50; Spatiotemporal H1 phase rec err=2.2e-16"
+      "summary": "30dB PSI rms=0.0238, Zernike6 fine_rms=0.0288; QPI alpha=1 err=1.1e-16 vs alpha=2.2 wrap=0.909; Mixed +/-1 H1 Adam phase_rms=0.0332; opt-res noise ratio=0.69"
     },
     {
       "test_id": "T36",
-      "pillar": "P3 OAM: Gauge-Invariant Vector Vortex (2610.40523v1), 7D Basis (2508.12973v1) & Multi-Vortex (2402.08167v1)",
-      "metric_name": "vector_oam_formula_err",
-      "before_val": 1.2,
-      "after_val": 0.00345,
+      "pillar": "P3 OAM Severe: Gauge A->A+grad(chi) (2610.40523v1), Analytical R(z) Law (2508.12973v1) & Catastrophe N=4>6>12 (2402.08167v1)",
+      "metric_name": "gauge_break_naive_vs_inv",
+      "before_val": 1.3509,
+      "after_val": 4.441e-16,
       "passed": true,
-      "summary": "Vector vortex l=0, w=2, sigma=0.6 => L_z^inv=1.1966 vs formula 1.2000 (scalar misses 1.20); 7D OAM basis ortho_err=0.0000; multi-vortex non-additivity=1.000"
+      "summary": "Gauge break naive=1.351 vs inv=4.4e-16 (Eq.51 err=0.0050); R(z) law max_err=0.0000; 7D ortho=0.0000; Catastrophe OAM N=4(1.33)>6(0.03)>12(0.00)"
     },
     {
       "test_id": "T37",
-      "pillar": "P2/P3/P5/P6 Transition: Z_2 (SO(3)) -> Flat F=0 -> Continuous SU(2) Holonomy QGL (2605.28754v1, 2306.16667)",
-      "metric_name": "optimal_holonomic_gate_fidelity",
-      "before_val": 0.6704,
+      "pillar": "P2/P3/P5/P6 Transition: Equator Z_2 (-1) -> 4D Gap>=2 Homotopy (F=0->I) -> 3 SU(2) Gates QGL & Fragility",
+      "metric_name": "min_3gate_su2_fidelity",
+      "before_val": 0.0936,
       "after_val": 0.999999,
       "passed": true,
-      "summary": "Z2 SU(2) loop err=4.6e-15; higher-dim flat F=0 holonomy err=4.8e-15; QGL ||log U||_HS=0.5132 <= flux=0.7655; diff-opt SU(2) gate fidelity=0.999999"
+      "summary": "Equator Berry err=9.0e-16, Z2 flips=0; 4D homotopy min_gap=2.00>0, F=0 err=4.8e-15; QGL 0.513<=0.766; 3 SU(2) gates min_fid=0.999999, fragility_drop=0.0936"
     },
     {
       "test_id": "T38",
-      "pillar": "Unified 24L 6-Pillar Non-Breaking Proof (ALL v6-v10 + v11 PAT UnitaryPhaseLayerSO2 active)",
-      "metric_name": "max_linear_nonlinear_invariant_err",
-      "before_val": 0.0,
-      "after_val": 5.058e-07,
+      "pillar": "25-Step REAL Multi-Step 24L Training (ALL v6-v11 + Residual-Branch phase_op/phase_ffn active)",
+      "metric_name": "loss_task_25step_drop_pct",
+      "before_val": 0.0089,
+      "after_val": 0.0013,
       "passed": true,
-      "summary": "P1 base_delta=0; P2/P3 ortho=5.1e-07, det=0.999998, mhe_cos=3.6e-07, parity_err=0.0e+00; P4 pyth=3.6e-08, eta=0.607; P5 CAGrad>0, flips=0"
+      "summary": "25 steps: loss 0.0089->0.0013 (-85.7%); P1 base_delta=0; P2/P3 ortho=9.3e-07, det=0.999999, mhe=3.6e-07; P4 pyth=4.5e-10, eta=0.003; P5 CAGrad>0, flips=0"
     },
     {
       "test_id": "T39",
-      "pillar": "Negative Safety Proof: Blocking Naive Internal |Ux|^2 (2201.08964 / 2212.11278v3) Prevents Breakage",
-      "metric_name": "mhe_cos_drift_naive_sq_vs_unitary",
-      "before_val": 0.7234,
-      "after_val": 3.576e-07,
+      "pillar": "Dual Safety Proof: (1) Internal |Ux|^2 Blocked + (2) Residual-Branch vs Residual-Stream Bug",
+      "metric_name": "stream_bug_vs_branch_drift_ratio",
+      "before_val": 0.3902,
+      "after_val": 0.057,
       "passed": true,
-      "summary": "Naive internal |Ux|^2 causes 100% parity collapse (1.000) & MHE cos drift=0.723 vs unitary SO(2)^k (parity=0.0e+00, MHE=3.6e-07)"
+      "summary": "|Ux|^2 parity collapse=1.000, MHE=0.728; Residual-stream bug drift=0.390 vs residual-branch=0.057 (6.8x safer)"
     },
     {
       "test_id": "T40",
-      "pillar": "Partitionable Phase Sub-Modules (2601.17742), Production Trainers Wiring & Champion Adapter",
-      "metric_name": "partition_norm_err",
-      "before_val": 0.0,
-      "after_val": 4.768e-07,
+      "pillar": "REAL Voltron M6 D=2048 (L0 Conv + L2 Attn) PAT Training + Adapter Reload + Trainers Wiring + Champion",
+      "metric_name": "real_m6_d2048_loss_drop_pct",
+      "before_val": 0.02209,
+      "after_val": 0.01841,
       "passed": true,
-      "summary": "4-partition UnitaryPhaseLayerSO2 norm_err=4.8e-07; A100+Cloud trainers wired=True; A100 champion adapter intact (144 tensors, 0 NaN/Inf)"
+      "summary": "Real M6 D=2048: step0_err=0.0e+00, 5-step PAT drop=-16.6%, M6_delta=0, ortho=1.7e-06, reload_err=0.0e+00; A100+Cloud wired=True; champion intact (144 tensors)"
     }
   ],
   "raw": {
@@ -70,51 +70,78 @@
       "slm_direct_err": 0.10652805864810944,
       "slm_irrational_err": 0.002547462936490774,
       "slm_precision_gain_x": 41.81731444338728,
-      "insilico_physical_mse": 0.24004396796226501,
-      "pat_physical_mse": 0.00043296406511217356,
-      "pat_error_reduction_pct": 99.81963134971163,
-      "pat_max_ortho_err": 1.635632429497491e-07,
-      "pat_min_det": 0.9999998211860657
+      "insilico_physical_mse": 0.032305438071489334,
+      "pat_physical_mse": 0.0016435346333310008,
+      "pat_error_reduction_pct": 94.9125140179372,
+      "pat_max_ortho_err": 4.1540741810552243e-16,
+      "pat_min_det": 0.9999999999999996,
+      "pdnn_min_5task_corr": 0.919196605682373,
+      "pdnn_combined_corr": 0.9742239713668823
     },
     "t35": {
-      "psi_max_phase_err": 4.440892098500626e-16,
-      "psi_fringe_visibility": 0.7108470836519085,
+      "psi_noisy_rms": 0.023783949255188022,
+      "zernike_order6_fine_rms": 0.028839044360331398,
+      "qpi_alpha1_err": 1.1102230246251565e-16,
+      "qpi_alpha22_wrap_err": 0.9090909090909091,
+      "st_mixed_h1_identity_err": 3.510833468576701e-16,
+      "st_adam_phase_rms": 0.03322623622227917,
       "balanced_readout_err": 0.0,
       "naive_intensity_sign_acc": 0.5,
-      "spatiotemporal_h1_err": 1.5515838457795457e-17,
-      "spatiotemporal_phase_rec_err": 2.220446049250313e-16
+      "optical_residual_noise_ratio": 0.6908159012377185
     },
     "t36": {
-      "scalar_phase_charge_l": 0.0,
-      "vector_oam_formula": 1.2,
-      "vector_oam_measured": 1.1965537927036782,
-      "vector_oam_err": 0.003446207296321724,
-      "oam_7d_basis_ortho_err": 7.99985710716254e-07,
-      "multivortex_nonadditivity_rel": 0.99999999999469
+      "naive_gauge_break": 1.3508931890886395,
+      "gauge_invariant_err": 4.440892098500626e-16,
+      "eq51_vector_oam_err": 0.004959762549999747,
+      "rz_propagation_max_err": 6.351929759951247e-09,
+      "oam_7d_basis_ortho_err": 5.850001159252858e-10,
+      "catastrophe_oam_n4": 1.327459345040062,
+      "catastrophe_oam_n6": 0.02772071235382626,
+      "catastrophe_oam_n12": 0.0011240768747082434,
+      "catastrophe_cn_leakage": 1.0351700380560968e-14
     },
     "t37": {
-      "z2_rigidity_max_err": 4.617490114918967e-15,
+      "berry_equator_phase_err": 8.978518809043263e-16,
+      "z2_rigidity_max_err": 4.994176102149052e-15,
+      "z2_class_flips": 0.0,
+      "homotopy_min_spectral_gap": 1.9999999999999993,
       "flat_higher_dim_holonomy_err": 4.7738482309462595e-15,
       "qgl_log_u_hs": 0.5131923901440266,
-      "qgl_curvature_flux_bound": 0.7655108642229443,
-      "qgl_ratio_lhs_over_rhs": 0.6703920403075645,
-      "opt_nonabelian_gate_fidelity": 0.9999993202101862
+      "qgl_curvature_flux_bound": 0.7655108642229446,
+      "min_3gate_fidelity": 0.9999988508949529,
+      "continuous_holonomy_fragility_drop": 0.09359135410071973
     },
     "t38_39": {
+      "loss_task_start": 0.008872980251908302,
+      "loss_task_end": 0.0012731757014989853,
+      "loss_reduction_pct": 85.65109280813327,
       "p1_base_delta": 0.0,
-      "p2_p3_max_ortho_err": 5.057621592641226e-07,
-      "p2_p3_min_det": 0.9999979138374329,
-      "p3_phase_grad_norm": 9.150327682495117,
+      "p2_p3_max_ortho_err": 9.275647698814282e-07,
+      "p2_p3_min_det": 0.9999987483024597,
       "p3_unitary_mhe_cos_drift": 3.5762786865234375e-07,
       "p3_unitary_parity_err": 0.0,
-      "p4_pyth_ortho_err": 3.643283035208687e-08,
-      "p4_thermo_eta": 0.6073396400297569,
+      "p4_pyth_ortho_err": 4.4676309525644744e-10,
+      "p4_thermo_eta": 0.003481635956872601,
       "p4_direction_ok": 1.0,
-      "p5_cagrad_dot_task": 0.00019457466260064393,
-      "p5_cagrad_dot_sheaf": 0.0007825651555322111,
+      "p5_cagrad_dot_task": 5.489950126502663e-06,
+      "p5_cagrad_dot_sheaf": 2.8297075914451852e-05,
       "p5_mg_fp32_flips": 0.0,
-      "naive_sq_mhe_cos_drift": 0.7234043478965759,
+      "residual_branch_drift": 0.05703004449605942,
+      "residual_stream_bug_drift": 0.3901807367801666,
+      "naive_sq_mhe_cos_drift": 0.7280751466751099,
       "naive_sq_parity_collapse": 1.0
+    },
+    "t40_m6": {
+      "m6_present": 1.0,
+      "step0_identity_err": 0.0,
+      "d2048_loss_start": 0.02208925224840641,
+      "d2048_loss_end": 0.018413765355944633,
+      "d2048_loss_drop_pct": 16.63925447149049,
+      "d2048_m6_delta": 0.0,
+      "d2048_ortho": 1.722403339954326e-06,
+      "d2048_det": 0.9999963045120239,
+      "reload_err": 0.0,
+      "n_saved_keys": 12.0
     }
   }
 }
