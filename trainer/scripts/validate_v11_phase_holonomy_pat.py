@@ -56,7 +56,7 @@ async def main() -> None:
     t37 = verify_z2_topological_to_continuous_holonomy_transition()
     t38_39 = verify_v11_six_pillar_non_breaking_and_naive_intensity_failure()
 
-    # T40: Partitionable UnitaryPhaseLayerSO2 (2601.17742) + A100 Champion Adapter integrity
+    # T40: Partitionable UnitaryPhaseLayerSO2 (2601.17742) + Production Trainer Wiring + Champion Adapter
     pl = UnitaryPhaseLayerSO2(dim=32, phase_bits=4, n_subpixels=16, n_partitions=4)
     with torch.no_grad():
         pl.theta.copy_(torch.linspace(-0.8, 0.8, 16))
@@ -64,9 +64,15 @@ async def main() -> None:
         part_orthos = []
         for pidx in range(4):
             y_p = pl(x_p, partition_idx=pidx)
-            # Check exact norm preservation per partition
             part_orthos.append(float((y_p.norm(dim=-1) - x_p.norm(dim=-1)).abs().max().item()))
     max_part_norm_err = max(part_orthos)
+
+    a100_src = (ROOT / "cloud_job" / "run_a100_v8_integral_24l.py").read_text(encoding="utf-8")
+    cloud_src = (ROOT / "cloud_job" / "run_cloud_v8_cagrad_margin_24l.py").read_text(encoding="utf-8")
+    trainers_v11_wired = all(
+        tok in a100_src and tok in cloud_src
+        for tok in ("--use_unitary_phase", "--phase_bits", "--phase_subpixels", "phase_out")
+    )
 
     champ_path = REPO / "model" / "voltron_v8_a100_champion_24l_adapter.pt"
     champ_ok = True
@@ -200,13 +206,14 @@ async def main() -> None:
         },
         {
             "test_id": "T40",
-            "pillar": "Partitionable Phase Sub-Modules (2601.17742) & Champion Adapter Backward Compatibility",
+            "pillar": "Partitionable Phase Sub-Modules (2601.17742), Production Trainers Wiring & Champion Adapter",
             "metric_name": "partition_norm_err",
             "before_val": 0.0,
             "after_val": float(f"{max_part_norm_err:.3e}"),
-            "passed": bool(max_part_norm_err < 1e-5 and champ_ok),
+            "passed": bool(max_part_norm_err < 1e-5 and champ_ok and trainers_v11_wired),
             "summary": (
                 f"4-partition UnitaryPhaseLayerSO2 norm_err={max_part_norm_err:.1e}; "
+                f"A100+Cloud trainers wired={trainers_v11_wired}; "
                 f"A100 champion adapter intact ({champ_tensors} tensors, 0 NaN/Inf)"
             ),
         },

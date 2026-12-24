@@ -128,6 +128,7 @@ def _safe_save_adapter(
             ("frame_w2", ql.frame_w2),
             ("out_scale_op", ql.out_scale_op),
             ("out_scale_ffn", ql.out_scale_ffn),
+            ("phase_out", ql.phase_out),
         ]:
             if mod is None:
                 continue
@@ -176,12 +177,15 @@ def run_dry_run_24l_smoke() -> dict[str, float]:
             adapt_w2=False,
             separate_w1_w3=True,
             use_positive_output_scale=True,
+            use_unitary_phase=True,
+            phase_bits=4,
+            phase_subpixels=16,
         )
         for lyr in base_layers
     ]
     params = []
     for ql in qoft_layers:
-        for mod in ql.gauge_frames() + ql.output_scales():
+        for mod in ql.gauge_frames() + ql.output_scales() + ql.phase_layers():
             for p in mod.parameters():
                 p.requires_grad_(True)
                 params.append(p)
@@ -279,8 +283,11 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
             adapt_w2=False,
             separate_w1_w3=True,
             use_positive_output_scale=bool(args.use_positive_output_scale),
+            use_unitary_phase=bool(args.use_unitary_phase),
+            phase_bits=args.phase_bits,
+            phase_subpixels=int(args.phase_subpixels),
         ).to(device)
-        for f in ql.gauge_frames():
+        for f in ql.gauge_frames() + ql.phase_layers():
             all_frames.append(f)
             for p in f.parameters():
                 p.requires_grad_(True)
@@ -582,6 +589,9 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                     "adapt_op": True,
                     "adapt_w2": False,
                     "use_positive_output_scale": bool(args.use_positive_output_scale),
+                    "use_unitary_phase": bool(args.use_unitary_phase),
+                    "phase_bits": args.phase_bits,
+                    "phase_subpixels": int(args.phase_subpixels),
                     "epoch_saved": ep + 1,
                     "val_metrics": ve,
                 },
@@ -600,6 +610,9 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
         "adapt_op": True,
         "adapt_w2": False,
         "use_positive_output_scale": bool(args.use_positive_output_scale),
+        "use_unitary_phase": bool(args.use_unitary_phase),
+        "phase_bits": args.phase_bits,
+        "phase_subpixels": int(args.phase_subpixels),
         "cagrad_c": float(args.cagrad_c),
         "lambda_margin": float(args.lambda_margin),
         "margin_tau": float(args.margin_tau),
@@ -629,6 +642,9 @@ def main() -> int:
     ap.add_argument("--cache_dir", type=str, default="v5_cache")
     ap.add_argument("--results_dir", type=str, default="results")
     ap.add_argument("--use_positive_output_scale", action="store_true")
+    ap.add_argument("--use_unitary_phase", action="store_true", help="Enable v11 partitionable UnitaryPhaseLayerSO2 (PAT + irrational-slope SLM)")
+    ap.add_argument("--phase_bits", type=int, default=None, help="Optional finite-bit SLM quantization for PAT forward (e.g. 4 or 8)")
+    ap.add_argument("--phase_subpixels", type=int, default=16, help="Irrational-slope subpixels per phase modulator (Harrison 2022)")
     ap.add_argument("--use_fisher_ng", action="store_true", help="Enable Amari Fisher Natural Gradient trust-region preconditioner")
     ap.add_argument("--cagrad_c", type=float, default=0.5)
     ap.add_argument("--lambda_cos", type=float, default=0.30)

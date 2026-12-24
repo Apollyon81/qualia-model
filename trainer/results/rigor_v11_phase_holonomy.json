@@ -57,12 +57,12 @@
     },
     {
       "test_id": "T40",
-      "pillar": "Partitionable Phase Sub-Modules (2601.17742) & Champion Adapter Backward Compatibility",
+      "pillar": "Partitionable Phase Sub-Modules (2601.17742), Production Trainers Wiring & Champion Adapter",
       "metric_name": "partition_norm_err",
       "before_val": 0.0,
       "after_val": 4.768e-07,
       "passed": true,
-      "summary": "4-partition UnitaryPhaseLayerSO2 norm_err=4.8e-07; A100 champion adapter intact (144 tensors, 0 NaN/Inf)"
+      "summary": "4-partition UnitaryPhaseLayerSO2 norm_err=4.8e-07; A100+Cloud trainers wired=True; A100 champion adapter intact (144 tensors, 0 NaN/Inf)"
     }
   ],
   "raw": {

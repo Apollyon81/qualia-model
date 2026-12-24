@@ -595,6 +595,9 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                 adapt_w2=bool(blob.get("adapt_w2", args.adapt_w2)),
                 separate_w1_w3=True,
                 use_positive_output_scale=bool(blob.get("use_positive_output_scale", args.use_positive_output_scale)),
+                use_unitary_phase=bool(blob.get("use_unitary_phase", args.use_unitary_phase)),
+                phase_bits=blob.get("phase_bits", args.phase_bits),
+                phase_subpixels=int(blob.get("phase_subpixels", args.phase_subpixels)),
             ).to(device)
             for name, mod in [
                 ("frame_op", ql.frame_op),
@@ -604,6 +607,7 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                 ("frame_w2", ql.frame_w2),
                 ("out_scale_op", ql.out_scale_op),
                 ("out_scale_ffn", ql.out_scale_ffn),
+                ("phase_out", ql.phase_out),
             ]:
                 if mod is None:
                     continue
@@ -701,6 +705,9 @@ async def run_experiment(args: argparse.Namespace) -> dict:
             adapt_w2=bool(args.adapt_w2),
             separate_w1_w3=True,
             use_positive_output_scale=bool(args.use_positive_output_scale),
+            use_unitary_phase=bool(args.use_unitary_phase),
+            phase_bits=args.phase_bits,
+            phase_subpixels=int(args.phase_subpixels),
         ).to(device)
         qoft_layers.append(ql)
 
@@ -718,6 +725,7 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                 ("frame_w2", ql.frame_w2),
                 ("out_scale_op", ql.out_scale_op),
                 ("out_scale_ffn", ql.out_scale_ffn),
+                ("phase_out", ql.phase_out),
             ]:
                 if mod is None:
                     continue
@@ -754,6 +762,7 @@ async def run_experiment(args: argparse.Namespace) -> dict:
             ("frame_w1", ql.frame_w1),
             ("frame_w3", ql.frame_w3),
             ("frame_w2", ql.frame_w2),
+            ("phase_out", ql.phase_out),
         ]:
             if f is None:
                 continue
@@ -761,7 +770,7 @@ async def run_experiment(args: argparse.Namespace) -> dict:
             for p in f.parameters():
                 p.data = p.data.float()
                 p.requires_grad_(True)
-                if args.init_adapter and fname != "frame_w2":
+                if args.init_adapter and fname not in ("frame_w2", "phase_out"):
                     geom_loaded_params.append(p)
                 else:
                     geom_new_params.append(p)
@@ -1121,6 +1130,9 @@ async def run_experiment(args: argparse.Namespace) -> dict:
         "adapt_op": True,
         "adapt_w2": bool(args.adapt_w2),
         "use_positive_output_scale": bool(args.use_positive_output_scale),
+        "use_unitary_phase": bool(args.use_unitary_phase),
+        "phase_bits": args.phase_bits,
+        "phase_subpixels": int(args.phase_subpixels),
         "train_alpha": bool(args.train_alpha),
         "train_norms_conv": bool(args.train_norms_conv),
         "n_trainable_params": n_trainable,
@@ -1224,6 +1236,9 @@ def main() -> int:
     ap.add_argument("--adapter_kind", type=str, default="butterfly", choices=["butterfly", "so"])
     ap.add_argument("--adapt_w2", action="store_true")
     ap.add_argument("--use_positive_output_scale", action="store_true")
+    ap.add_argument("--use_unitary_phase", action="store_true", help="Enable v11 partitionable UnitaryPhaseLayerSO2 (PAT + irrational-slope SLM)")
+    ap.add_argument("--phase_bits", type=int, default=None, help="Optional finite-bit SLM quantization for PAT forward (e.g. 4 or 8)")
+    ap.add_argument("--phase_subpixels", type=int, default=16, help="Irrational-slope subpixels per phase modulator (Harrison 2022)")
     ap.add_argument("--train_alpha", action="store_true")
     ap.add_argument("--train_norms_conv", action="store_true")
     ap.add_argument("--grad_ckpt", action="store_true")

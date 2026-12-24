@@ -408,6 +408,9 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         adapt_w2: bool = False,
         separate_w1_w3: bool = False,
         use_positive_output_scale: bool = False,
+        use_unitary_phase: bool = False,
+        phase_bits: Optional[int] = None,
+        phase_subpixels: int = 16,
     ):
         super().__init__()
         self.base = base_layer
@@ -420,6 +423,9 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         self.adapter_kind = adapter_kind
         self.separate_w1_w3 = separate_w1_w3
         self.use_positive_output_scale = bool(use_positive_output_scale)
+        self.use_unitary_phase = bool(use_unitary_phase)
+        self.phase_bits = phase_bits
+        self.phase_subpixels = int(phase_subpixels)
 
         def _make_frame(dim: int) -> Optional[nn.Module]:
             if adapter_kind == "none":
@@ -439,6 +445,11 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         self.frame_w2 = _make_frame(D_ff) if adapt_w2 else None
         self.out_scale_op = PositiveOutputScale(D) if self.use_positive_output_scale else None
         self.out_scale_ffn = PositiveOutputScale(D) if self.use_positive_output_scale else None
+        self.phase_out = (
+            UnitaryPhaseLayerSO2(D, phase_bits=self.phase_bits, n_subpixels=self.phase_subpixels)
+            if self.use_unitary_phase
+            else None
+        )
 
     def gauge_frames(self) -> list[nn.Module]:
         out = []
@@ -453,6 +464,9 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
             if s is not None:
                 out.append(s)
         return out
+
+    def phase_layers(self) -> list["UnitaryPhaseLayerSO2"]:
+        return [self.phase_out] if self.phase_out is not None else []
 
     def _forward_attn_cached(
         self,
@@ -617,6 +631,8 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         if self.base.use_sandwich_norm:
             ffn_out = self.base.post_ffn_norm(ffn_out)
         h = h + ffn_out
+        if self.phase_out is not None:
+            h = self.phase_out(h)
         return h
 
 
@@ -1736,5 +1752,9 @@ class UnitaryPhaseLayerSO2(nn.Module):
     def det(self) -> float:
         eye = torch.eye(self.dim, device=self.theta.device, dtype=torch.float32)
         return float(torch.linalg.det(self.forward(eye)).item())
+
+    @torch.no_grad()
+    def min_det(self) -> float:
+        return self.det()
 
 
