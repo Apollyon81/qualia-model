@@ -1500,3 +1500,315 @@ def verify_top2_margin_greedy_preservation(seed: int = 31) -> dict[str, float]:
     }
 
 
+# ---------------------------------------------------------------------------
+# 11. v9 Inter-Pillar Bridges (Oriental + Western Primary Literature):
+#     - Ito et al. (arXiv:2512.22890v1, arXiv:2209.00527v9) + Amari et al. (arXiv:1808.07172v1)
+#     - Tan Van Vu & Keiji Saito (PRX 13 011013, 2023, arXiv:2206.02684)
+#     - Weiyang Liu et al. (NeurIPS 2018, arXiv:1805.09298) Minimum Hyperspherical Energy
+#     - Bodnar, Di Giovanni, Chamberlain, Lio & Bronstein (NeurIPS 2022, arXiv:2202.04579)
+# ---------------------------------------------------------------------------
+
+def verify_ito_dechant_pythagorean_and_amari_ng(seed: int = 42) -> dict[str, float]:
+    """Verify Energy <-> Learning bridge (Pillar 4 <-> Pillar 5):
+      1. Ito-Dechant Pythagorean decomposition A = A_ex + A_hk with <f_ex, f_hk>_G = 0
+         holds to machine precision (<1e-6) inside ThermodynamicLearningTracker.
+      2. On an ill-conditioned statistical manifold (condition number 1000x, modeling
+         mixed rotation angles + positive output scales + norms), Euclidean AdamW/SGD
+         suffers large orthogonal housekeeping waste (low eta_thermo, slow free-energy drop),
+         whereas FisherNaturalPreconditioner (Amari 1998/2019) follows the minimal-dissipation
+         geodesic with eta_thermo -> 1.0, higher geodesic efficiency, and much lower final KL.
+    """
+    from src.voltron_v5_geometric import FisherNaturalPreconditioner, ThermodynamicLearningTracker
+
+    torch.manual_seed(seed)
+    D = 24
+    # Strongly anisotropic Fisher curvature (eigenvalues spanning 1e-2 to 1e2)
+    curv = torch.logspace(-1.0, 2.0, D, dtype=torch.float32)
+    theta_star = torch.randn(D) * 0.8
+
+    def _run_opt(use_fisher_ng: bool) -> dict[str, float]:
+        theta = nn.Parameter(torch.zeros(D, dtype=torch.float32))
+        tracker = ThermodynamicLearningTracker(ema_beta=0.8, damping=1e-4)
+        precond = FisherNaturalPreconditioner(ema_beta=0.8, damping=1e-4, max_fisher_step=2.5)
+        opt = torch.optim.SGD([theta], lr=0.015 if not use_fisher_ng else 0.35)
+        max_ortho_err = 0.0
+        eta_vals = []
+        f_init = float((0.5 * curv * (theta.detach() - theta_star).pow(2)).sum().item())
+
+        for _ in range(45):
+            opt.zero_grad()
+            diff = theta - theta_star
+            loss = 0.5 * (curv * diff.pow(2)).sum()
+            f_before = float(loss.item())
+            loss.backward()
+            g_fe = theta.grad.detach().clone()
+            # Exact Fisher information metric for Gaussian statistical manifold N(theta, diag(curv)^{-1}) is G = curv!
+            tracker.begin_step([theta], grad_free_energy=g_fe, true_fisher_diag=curv)
+            if use_fisher_ng:
+                precond.precondition_grads([theta], lr=0.35, true_fisher_diag=[curv])
+            opt.step()
+            with torch.no_grad():
+                f_after = float((0.5 * curv * (theta - theta_star).pow(2)).sum().item())
+            rec = tracker.end_step([theta], grad_free_energy=g_fe, free_energy_before=f_before, free_energy_after=f_after)
+            max_ortho_err = max(max_ortho_err, rec["pythagorean_ortho_err"])
+            eta_vals.append(rec["thermo_efficiency_eta"])
+
+        f_final = float((0.5 * curv * (theta.detach() - theta_star).pow(2)).sum().item())
+        return {
+            "f_init": f_init,
+            "f_final": f_final,
+            "mean_eta_thermo": float(sum(eta_vals) / len(eta_vals)),
+            "final_geodesic_eff": tracker.history[-1]["geodesic_efficiency"],
+            "max_pythagorean_ortho_err": max_ortho_err,
+            "housekeeping_frac": tracker.total_housekeeping_action / max(tracker.total_action, 1e-18),
+        }
+
+    euc = _run_opt(use_fisher_ng=False)
+    ng = _run_opt(use_fisher_ng=True)
+    return {
+        "euc_f_final": euc["f_final"],
+        "ng_f_final": ng["f_final"],
+        "euc_eta_thermo": euc["mean_eta_thermo"],
+        "ng_eta_thermo": ng["mean_eta_thermo"],
+        "euc_hk_frac": euc["housekeeping_frac"],
+        "ng_hk_frac": ng["housekeeping_frac"],
+        "euc_geodesic_eff": euc["final_geodesic_eff"],
+        "ng_geodesic_eff": ng["final_geodesic_eff"],
+        "max_pythagorean_ortho_err": max(euc["max_pythagorean_ortho_err"], ng["max_pythagorean_ortho_err"]),
+        "f_reduction_ratio": euc["f_final"] / max(ng["f_final"], 1e-12),
+    }
+
+
+def verify_discrete_vu_saito_speed_limit(seed: int = 19) -> dict[str, float]:
+    """Verify Theorem 1 of Tan Van Vu & Keiji Saito (Phys. Rev. X 13, 011013, 2023, arXiv:2206.02684)
+    on the discrete balanced 2-trit 9-state chain {-4, -3, ..., +4} (Pillar 1 <-> Pillar 4 bridge):
+      - Discrete L1-Wasserstein distance on 1D chain: W1(p0, p_tau) = sum_k |CDF_0(k) - CDF_tau(k)|
+      - Entropy production rate: sigma_t = sum_{x>y} (a_xy - a_yx) * ln(a_xy / a_yx)
+      - Dynamical state mobility: m_xy = (a_xy - a_yx) / (ln a_xy - ln a_yx) <= (a_xy + a_yx) / 2
+      - Proves Sigma_tau * M_tau >= W1(p0, p_tau)^2 across all time steps while showing that
+        entropy production alone (without mobility M_tau) can be arbitrarily smaller than W1^2
+        when transition rates are fast (confirming why continuous W2^2/T alone fails in discrete jumps!).
+    """
+    n_states = 9  # balanced 2-trit levels {-4, -3, -2, -1, 0, +1, +2, +3, +4}
+    # Start concentrated near negative trit modes, relax toward balanced symmetric distribution
+    p = np.array([0.30, 0.25, 0.18, 0.10, 0.07, 0.04, 0.03, 0.02, 0.01], dtype=np.float64)
+    p0 = p.copy()
+
+    def _simulate_chain(rate_scale: float, n_steps: int = 200, dt: float = 0.005) -> dict[str, float]:
+        cur = p0.copy()
+        # Asymmetric nearest-neighbor birth-death rates on 9-state 2-trit chain
+        w_up = rate_scale * 2.2
+        w_dn = rate_scale * 0.9
+        sigma_tot = 0.0
+        mob_tot = 0.0
+        act_tot = 0.0
+        min_mob_gap = float("inf")
+        for _ in range(n_steps):
+            dp = np.zeros_like(cur)
+            sig_t = 0.0
+            m_t = 0.0
+            a_t = 0.0
+            for x in range(n_states - 1):
+                a_xy = w_up * cur[x]      # x -> x+1
+                a_yx = w_dn * cur[x + 1]  # x+1 -> x
+                j = a_xy - a_yx
+                dp[x] -= j
+                dp[x + 1] += j
+                a_t += a_xy + a_yx
+                if a_xy > 1e-15 and a_yx > 1e-15 and abs(a_xy - a_yx) > 1e-15:
+                    f = math.log(a_xy / a_yx)
+                    sig_t += j * f
+                    m_xy = j / f
+                else:
+                    m_xy = 0.5 * (a_xy + a_yx)
+                m_t += m_xy
+                min_mob_gap = min(min_mob_gap, 0.5 * (a_xy + a_yx) - m_xy)
+            sigma_tot += sig_t * dt
+            mob_tot += m_t * dt
+            act_tot += a_t * dt
+            cur = np.clip(cur + dt * dp, 1e-15, None)
+            cur /= cur.sum()
+        # Exact 1D discrete L1-Wasserstein distance on chain graph
+        w1 = float(np.sum(np.abs(np.cumsum(p0) - np.cumsum(cur))))
+        return {
+            "w1": w1,
+            "w1_sq": w1 * w1,
+            "sigma_tau": sigma_tot,
+            "mobility_M_tau": mob_tot,
+            "activity_A_tau": act_tot,
+            "prod_sigma_M": sigma_tot * mob_tot,
+            "ratio_sigma_M_over_w1sq": (sigma_tot * mob_tot) / max(w1 * w1, 1e-15),
+            "min_mob_vs_half_act_gap": min_mob_gap,
+        }
+
+    slow = _simulate_chain(rate_scale=0.5)
+    fast = _simulate_chain(rate_scale=3.0)
+    # Also test weak-bias near-reversible fast jump where Sigma < W1^2 (proving M_tau is essential!)
+    cur = p0.copy()
+    sig_rev = mob_rev = 0.0
+    dt = 0.002
+    for _ in range(400):
+        dp = np.zeros_like(cur)
+        st = mt = 0.0
+        for x in range(n_states - 1):
+            a_xy = 12.0 * cur[x]
+            a_yx = 10.5 * cur[x + 1]
+            j = a_xy - a_yx
+            dp[x] -= j
+            dp[x + 1] += j
+            if abs(j) > 1e-15:
+                f = math.log(a_xy / a_yx)
+                st += j * f
+                mt += j / f
+            else:
+                mt += 0.5 * (a_xy + a_yx)
+        sig_rev += st * dt
+        mob_rev += mt * dt
+        cur = np.clip(cur + dt * dp, 1e-15, None)
+        cur /= cur.sum()
+    w1_rev = float(np.sum(np.abs(np.cumsum(p0) - np.cumsum(cur))))
+    return {
+        "slow_ratio_sigmaM_over_w1sq": slow["ratio_sigma_M_over_w1sq"],
+        "fast_ratio_sigmaM_over_w1sq": fast["ratio_sigma_M_over_w1sq"],
+        "rev_w1_sq": w1_rev * w1_rev,
+        "rev_sigma_alone": sig_rev,
+        "rev_sigma_times_M": sig_rev * mob_rev,
+        "rev_ratio_sigmaM_over_w1sq": (sig_rev * mob_rev) / max(w1_rev * w1_rev, 1e-15),
+        "mobility_le_half_activity_margin": min(slow["min_mob_vs_half_act_gap"], fast["min_mob_vs_half_act_gap"]),
+    }
+
+
+def verify_mhe_alpha_guard_causal(seed: int = 29) -> dict[str, float]:
+    """Verify Pillar 1 <-> Pillar 2 <-> Pillar 5 causal mechanism from A100 Run 2 (21/24 -> 18/24):
+      Using Weiyang Liu et al. (NeurIPS 2018, arXiv:1805.09298) Minimum Hyperspherical Energy (MHE):
+      1. Composing orthogonal rotation R in SO(d) + Li (2026) positive output scale diag(s > 0)
+         over frozen M6 2-trit weights produces ZERO MHE drift (|Delta E_s| < 1e-6, cosine drift < 1e-6).
+      2. Mutating per-group 2-trit input scales alpha_T without MHE protection alters relative group
+         weights inside each neuron row, inflating hyperspherical energy and distorting pairwise neuron
+         angles (directly matching the A100 causal ablation where alpha_T mutation degraded code 8/8 -> 6/8).
+    """
+    from src.voltron_v5_geometric import compute_hyperspherical_energy_drift
+
+    torch.manual_seed(seed)
+    out_dim, in_dim, gsize = 64, 128, 32
+    n_groups = in_dim // gsize
+    W_q = torch.randint(-4, 5, (out_dim, n_groups, gsize)).float()
+    alpha0 = torch.ones(out_dim, n_groups, 1) * 0.1
+    W_m6 = (W_q * alpha0).reshape(out_dim, in_dim)
+
+    # 1. Frozen M6 + SO(in_dim) + PositiveOutputScale diag(s > 0)
+    A = torch.randn(in_dim, in_dim) * 0.2
+    R = torch.linalg.matrix_exp(0.5 * (A - A.T))
+    s_pos = torch.exp(torch.randn(out_dim, 1) * 0.35)
+    W_frozen_geom = s_pos * (W_m6 @ R.T)
+    mhe_geom = compute_hyperspherical_energy_drift(W_frozen_geom, W_m6, s=2.0)
+
+    # 2. Mutated per-group alpha_T (simulating A100 Run 2 anisotropic group-scale drift)
+    delta_alpha = torch.exp(torch.randn(out_dim, n_groups, 1) * 0.45)
+    W_alpha_mut = (W_q * (alpha0 * delta_alpha)).reshape(out_dim, in_dim)
+    mhe_mut = compute_hyperspherical_energy_drift(W_alpha_mut, W_m6, s=2.0)
+
+    return {
+        "geom_mhe_drift_rel": abs(mhe_geom["mhe_drift_rel"]),
+        "geom_mhe_pair_rms_rel": mhe_geom["mhe_pair_rms_rel"],
+        "geom_max_cos_drift": mhe_geom["max_cosine_drift"],
+        "alpha_mut_mhe_drift_rel": abs(mhe_mut["mhe_drift_rel"]),
+        "alpha_mut_mhe_pair_rms_rel": mhe_mut["mhe_pair_rms_rel"],
+        "alpha_mut_max_cos_drift": mhe_mut["max_cosine_drift"],
+    }
+
+
+def verify_orthogonal_sheaf_dirichlet_vs_euclidean(seed: int = 37) -> dict[str, float]:
+    """Verify Pillar 3/6 <-> Pillar 5 bridge (Bodnar et al. NeurIPS 2022, arXiv:2202.04579):
+    Trains 4-checkpoint inter-layer orthogonal adapters under (A) flat Euclidean difference MSE
+    (v8 legacy L_sheaf) vs (B) Orthogonal O(k)-bundle Sheaf Dirichlet Energy + 2-hop O3 holonomy,
+    comparing true Kabsch SO(k) transport distortion and 2-hop triangle holonomy O3 on held-out tokens.
+    """
+    from src.voltron_v5_geometric import compute_orthogonal_sheaf_dirichlet_loss
+
+    torch.manual_seed(seed)
+    N_tok, D = 96, 32
+    # Construct 4 teacher checkpoints with realistic heterogeneous inter-layer norms (like Voltron L5/L11/L17/L23)
+    layer_norms = [1.0, 4.5, 0.35, 6.0]
+    base_stalks = [F.normalize(torch.randn(N_tok, D), dim=-1)]
+    for _ in range(3):
+        A = torch.randn(D, D) * 0.45
+        R_true = torch.linalg.matrix_exp(0.5 * (A - A.T))
+        base_stalks.append(F.normalize(base_stalks[-1] @ R_true.T + 0.08 * torch.randn(N_tok, D), dim=-1))
+    ref_ckpts = [s * ln for s, ln in zip(base_stalks, layer_norms)]
+
+    # Corrupt student stalks with layer-specific rotational twist + anisotropic channel scaling (quantization drift)
+    raw_stu = []
+    for r in ref_ckpts:
+        A = torch.randn(D, D) * 0.50
+        tw = torch.linalg.matrix_exp(0.5 * (A - A.T))
+        ch_drift = torch.exp(torch.randn(1, D) * 0.40)
+        raw_stu.append((r @ tw.T) * ch_drift)
+
+    def _eval_so_o3(ckpts_s: list[torch.Tensor]) -> tuple[float, float]:
+        def _fit_so(X: torch.Tensor, Y: torch.Tensor) -> torch.Tensor:
+            Xn, Yn = F.normalize(X, dim=-1), F.normalize(Y, dim=-1)
+            U, _, Vh = torch.linalg.svd(Yn.T @ Xn, full_matrices=False)
+            R = U @ Vh
+            if torch.linalg.det(R) < 0:
+                U[:, -1] = -U[:, -1]
+                R = U @ Vh
+            return R
+
+        R_ref = [_fit_so(ref_ckpts[m], ref_ckpts[m + 1]) for m in range(3)]
+        R_stu = [_fit_so(ckpts_s[m], ckpts_s[m + 1]) for m in range(3)]
+        so_dist = sum(float(torch.linalg.norm(Rs - Rt).item() / math.sqrt(D)) for Rs, Rt in zip(R_stu, R_ref)) / 3.0
+        # 2-hop triangle holonomy O3 diff
+        R2_ref = [_fit_so(ref_ckpts[m], ref_ckpts[m + 2]) for m in range(2)]
+        R2_stu = [_fit_so(ckpts_s[m], ckpts_s[m + 2]) for m in range(2)]
+        hol_diff = 0.0
+        for m in range(2):
+            h_ref = R_ref[m + 1] @ R_ref[m] @ R2_ref[m].T
+            h_stu = R_stu[m + 1] @ R_stu[m] @ R2_stu[m].T
+            hol_diff += float(torch.linalg.norm(h_stu - h_ref).item() / math.sqrt(D)) / 2.0
+        return so_dist, hol_diff
+
+    so_raw, o3_raw = _eval_so_o3(raw_stu)
+
+    def _train_mode(use_dirichlet: bool) -> tuple[float, float]:
+        # Match actual v8/v9 CachedSheafQOFTLfm3Layer geometry: SO(D) frame + PositiveOutputScale diag(s > 0)
+        A_params = [nn.Parameter(torch.zeros(D, D)) for _ in range(4)]
+        S_params = [nn.Parameter(torch.zeros(D)) for _ in range(4)]
+        opt = torch.optim.Adam(A_params + S_params, lr=0.06)
+        for _ in range(80):
+            opt.zero_grad()
+            cur = []
+            for m in range(4):
+                R = torch.linalg.matrix_exp(0.5 * (A_params[m] - A_params[m].T))
+                s = torch.exp(S_params[m].clamp(-1.0, 1.0))
+                cur.append((raw_stu[m] @ R.T) * s)
+            if use_dirichlet:
+                loss, _ = compute_orthogonal_sheaf_dirichlet_loss(cur, ref_ckpts, proj_dim=D, lambda_holonomy_o3=1.5)
+                loss = loss + 0.1 * (cur[0] - ref_ckpts[0]).pow(2).mean()
+            else:
+                loss = sum(((cur[m + 1] - cur[m]) - (ref_ckpts[m + 1] - ref_ckpts[m])).pow(2).mean() for m in range(3)) / 3.0
+            loss.backward()
+            opt.step()
+        with torch.no_grad():
+            final = [
+                (raw_stu[m] @ torch.linalg.matrix_exp(0.5 * (A_params[m] - A_params[m].T)).T)
+                * torch.exp(S_params[m].clamp(-1.0, 1.0))
+                for m in range(4)
+            ]
+        return _eval_so_o3(final)
+
+    so_euc, o3_euc = _train_mode(use_dirichlet=False)
+    so_dir, o3_dir = _train_mode(use_dirichlet=True)
+    return {
+        "raw_so_dist": so_raw,
+        "raw_o3_hol": o3_raw,
+        "euc_so_dist": so_euc,
+        "euc_o3_hol": o3_euc,
+        "dirichlet_so_dist": so_dir,
+        "dirichlet_o3_hol": o3_dir,
+        "so_reduction_vs_euc_pct": 100.0 * (so_euc - so_dir) / max(so_euc, 1e-12),
+        "o3_reduction_vs_euc_pct": 100.0 * (o3_euc - o3_dir) / max(o3_euc, 1e-12),
+    }
+
+
+

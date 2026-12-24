@@ -56,6 +56,8 @@ from scripts.run_voltron_geometric_qat import load_sota_2trit_layers
 from src.voltron_model import Lfm3MinimalConfig, NoMmapSafetensorsReader, RMSNorm, compute_rope_cos_sin
 from src.voltron_v5_geometric import (
     CachedSheafQOFTLfm3Layer,
+    FisherNaturalPreconditioner,
+    ThermodynamicLearningTracker,
     cagrad_2task_combine,
     compute_opd_sheaf_cagrad_losses,
 )
@@ -210,9 +212,18 @@ def run_dry_run_24l_smoke() -> dict[str, float]:
     g_task = _flatten_grads(params, torch.autograd.grad(loss_task, params, retain_graph=True, allow_unused=True))
     g_sheaf = _flatten_grads(params, torch.autograd.grad(loss_sheaf, params, allow_unused=True))
     d_comb, ca_info = cagrad_2task_combine(g_task, g_sheaf, c=0.5)
+    tracker = ThermodynamicLearningTracker(ema_beta=0.9, damping=1e-4)
+    tracker.begin_step(params, grad_free_energy=g_task)
     _assign_flat_grad(params, d_comb)
     opt = torch.optim.AdamW(params, lr=1e-3)
     opt.step()
+    thermo_rec = tracker.end_step(
+        params,
+        grad_free_energy=g_task,
+        free_energy_before=metrics["loss_task"],
+        student_entropy=metrics["entropy_student"],
+        teacher_entropy=metrics["entropy_teacher"],
+    )
 
     max_ortho = max(f.ortho_error() for ql in qoft_layers for f in ql.gauge_frames())
     n_scales = sum(len(ql.output_scales()) for ql in qoft_layers)
@@ -222,6 +233,11 @@ def run_dry_run_24l_smoke() -> dict[str, float]:
         "n_positive_output_scales": float(n_scales),
         "loss_task": metrics["loss_task"],
         "loss_sheaf": metrics["loss_sheaf"],
+        "sheaf_dirichlet": metrics["sheaf_dirichlet"],
+        "sheaf_holonomy_o3": metrics["sheaf_holonomy_o3"],
+        "entropy_ratio": metrics["entropy_ratio"],
+        "thermo_efficiency_eta": thermo_rec["thermo_efficiency_eta"],
+        "pythagorean_ortho_err": thermo_rec["pythagorean_ortho_err"],
         "cagrad_dot_task": ca_info["dot_g1"],
         "cagrad_dot_sheaf": ca_info["dot_g2"],
         "max_ortho_err": max_ortho,
@@ -411,6 +427,8 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
 
     use_gckpt = bool(args.grad_ckpt) or (device.type == "cuda")
     n_params_tot = sum(p.numel() for p in trainable_params)
+    thermo_tracker = ThermodynamicLearningTracker(ema_beta=0.9, damping=1e-4)
+    fisher_precond = FisherNaturalPreconditioner(ema_beta=0.9, damping=1e-3, max_fisher_step=0.35) if getattr(args, "use_fisher_ng", False) else None
     history = []
     opt_step = 0
     for ep in range(args.epochs):
@@ -418,7 +436,7 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
         acc_g_task = torch.zeros(n_params_tot, device=device, dtype=torch.float32)
         acc_g_sheaf = torch.zeros(n_params_tot, device=device, dtype=torch.float32)
         acc_n = 0
-        acc_lt = acc_ls = acc_t1 = 0.0
+        acc_lt = acc_ls = acc_t1 = acc_ent_s = acc_ent_t = acc_dir = acc_hol = 0.0
         ep_metrics = {"loss_task": 0.0, "loss_sheaf": 0.0, "margin_loss": 0.0, "top1": 0.0, "conflicts": 0.0, "steps": 0}
 
         for step_i in tqdm(range(N), desc=f"v8-24L ep {ep+1}/{args.epochs}", leave=False):
@@ -457,6 +475,10 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
             acc_lt += float(m["loss_task"])
             acc_ls += float(m["loss_sheaf"])
             acc_t1 += float(m["top1_agree"])
+            acc_ent_s += float(m["entropy_student"])
+            acc_ent_t += float(m["entropy_teacher"])
+            acc_dir += float(m["sheaf_dirichlet"])
+            acc_hol += float(m["sheaf_holonomy_o3"])
             ep_metrics["loss_task"] += m["loss_task"]
             ep_metrics["loss_sheaf"] += m["loss_sheaf"]
             ep_metrics["margin_loss"] += m["margin_loss"]
@@ -474,11 +496,21 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                 else:
                     d_comb = gt_mean + gs_mean
                 opt.zero_grad(set_to_none=True)
+                thermo_tracker.begin_step(trainable_params, grad_free_energy=gt_mean)
                 _assign_flat_grad(trainable_params, d_comb)
-                torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
                 cur_lr = float(sched.get_last_lr()[0])
+                if fisher_precond is not None:
+                    fisher_precond.precondition_grads(trainable_params, lr=cur_lr)
+                torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
                 opt.step()
                 sched.step()
+                trec = thermo_tracker.end_step(
+                    trainable_params,
+                    grad_free_energy=gt_mean,
+                    free_energy_before=float(acc_lt / acc_n),
+                    student_entropy=float(acc_ent_s / acc_n),
+                    teacher_entropy=float(acc_ent_t / acc_n),
+                )
                 opt_step += 1
                 await metrics_tbl.write([{
                     "opt_step": int(opt_step),
@@ -487,6 +519,12 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                     "train_loss_sheaf": float(acc_ls / acc_n),
                     "train_top1": float(acc_t1 / acc_n),
                     "cagrad_conflict": float(conflict_val),
+                    "thermo_eta": float(trec["thermo_efficiency_eta"]),
+                    "geodesic_eff": float(trec["geodesic_efficiency"]),
+                    "entropy_ratio": float(trec["entropy_ratio_s_over_t"]),
+                    "sheaf_dirichlet": float(acc_dir / acc_n),
+                    "sheaf_holonomy_o3": float(acc_hol / acc_n),
+                    "direction_ok": float(trec["direction_ok"]),
                     "val_kl": float("nan"),
                     "val_ppl": float("nan"),
                     "val_top1": float("nan"),
@@ -495,7 +533,7 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                 }])
                 acc_g_task.zero_()
                 acc_g_sheaf.zero_()
-                acc_lt = acc_ls = acc_t1 = 0.0
+                acc_lt = acc_ls = acc_t1 = acc_ent_s = acc_ent_t = acc_dir = acc_hol = 0.0
                 acc_n = 0
 
         ve = _eval_val()
@@ -591,6 +629,7 @@ def main() -> int:
     ap.add_argument("--cache_dir", type=str, default="v5_cache")
     ap.add_argument("--results_dir", type=str, default="results")
     ap.add_argument("--use_positive_output_scale", action="store_true")
+    ap.add_argument("--use_fisher_ng", action="store_true", help="Enable Amari Fisher Natural Gradient trust-region preconditioner")
     ap.add_argument("--cagrad_c", type=float, default=0.5)
     ap.add_argument("--lambda_cos", type=float, default=0.30)
     ap.add_argument("--lambda_margin", type=float, default=0.0)

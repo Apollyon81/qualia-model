@@ -1,0 +1,106 @@
+{
+  "all_pass": true,
+  "records": [
+    {
+      "test_id": "T24",
+      "pillar": "P4<->P5: Ito-Dechant Pythagorean Split + Amari Fisher NG (2512.22890v1, 1808.07172v1)",
+      "metric_name": "final_free_energy_euc_vs_fisher_ng",
+      "before_val": 0.903285,
+      "after_val": 0.0,
+      "passed": true,
+      "summary": "Pythagorean ortho=1.9e-07; eta_thermo 0.432->0.840, housekeeping waste 40.9%->0.0%, F_final 0.9033->3.27e-13 (903284668922x better)"
+    },
+    {
+      "test_id": "T25",
+      "pillar": "P1<->P4: Vu & Saito Discrete Speed Limit on 2-Trit 9-State Chain (PRX 2023, 2206.02684)",
+      "metric_name": "sigma_times_mobility_over_w1_sq",
+      "before_val": 0.1593,
+      "after_val": 1.2699,
+      "passed": true,
+      "summary": "Sigma*M/W1^2 >= 1 across all regimes (slow=1.038, fast=1.089, near-rev=1.270); near-rev proves Sigma alone (0.681) < W1^2 (4.274), mobility m<=a/2 holds (min gap=1.14e-03)"
+    },
+    {
+      "test_id": "T26",
+      "pillar": "P1<->P2<->P5: Liu MHE Angular Guard vs alpha_T Mutation (NeurIPS 2018, 1805.09298)",
+      "metric_name": "max_neuron_cosine_drift_alpha_vs_frozen_geom",
+      "before_val": 0.315169,
+      "after_val": 1.207e-06,
+      "passed": true,
+      "summary": "Frozen M6 + SO(d) + diag(s>0): MHE pair-RMS drift=3.4e-07, max cos drift=1.2e-06; per-group alpha_T mutation: MHE pair-RMS drift=0.0478, max cos drift=0.3152"
+    },
+    {
+      "test_id": "T27",
+      "pillar": "P3/P6<->P5: Bodnar Orthogonal Sheaf Dirichlet + O3 vs Flat MSE (NeurIPS 2022, 2202.04579)",
+      "metric_name": "o3_holonomy_flat_mse_vs_dirichlet_sheaf",
+      "before_val": 0.17946,
+      "after_val": 0.13834,
+      "passed": true,
+      "summary": "SO(32) dist: raw=1.4088, flat-MSE=1.2657 -> Dirichlet+O3=0.2492 (-80.3%); O3 holonomy: flat-MSE=0.1795 -> Dirichlet+O3=0.1383 (-22.9%)"
+    },
+    {
+      "test_id": "T28",
+      "pillar": "Integrated 24L Telemetry: ThermoTracker + Dirichlet Sheaf + Entropy Ratio",
+      "metric_name": "24L_pythagorean_ortho_err",
+      "before_val": 0.0,
+      "after_val": 4.738e-09,
+      "passed": true,
+      "summary": "24L telemetry live: eta_thermo=0.448, Pythagorean ortho=4.7e-09, H(pS)/H(pT)=1.000, dirichlet=0.0001, holonomy_o3=0.0001"
+    }
+  ],
+  "raw": {
+    "t24": {
+      "euc_f_final": 0.9032846689224243,
+      "ng_f_final": 3.26555189139599e-13,
+      "euc_eta_thermo": 0.43212176760521637,
+      "ng_eta_thermo": 0.8402531745160566,
+      "euc_hk_frac": 0.40850088177966526,
+      "ng_hk_frac": 9.322891510762519e-14,
+      "euc_geodesic_eff": 0.029243478608601145,
+      "ng_geodesic_eff": 0.1238589819100063,
+      "max_pythagorean_ortho_err": 1.8704423021445482e-07,
+      "f_reduction_ratio": 903284668922.4243
+    },
+    "t25": {
+      "slow_ratio_sigmaM_over_w1sq": 1.0375821860140435,
+      "fast_ratio_sigmaM_over_w1sq": 1.0894222943364933,
+      "rev_w1_sq": 4.273795767033212,
+      "rev_sigma_alone": 0.6807901660481239,
+      "rev_sigma_times_M": 5.427279704540883,
+      "rev_ratio_sigmaM_over_w1sq": 1.269896831852683,
+      "mobility_le_half_activity_margin": 0.0011391152849963837
+    },
+    "t26": {
+      "geom_mhe_drift_rel": 0.0,
+      "geom_mhe_pair_rms_rel": 3.433433104182465e-07,
+      "geom_max_cos_drift": 1.2069940567016602e-06,
+      "alpha_mut_mhe_drift_rel": 0.000513040970744281,
+      "alpha_mut_mhe_pair_rms_rel": 0.04775312609513448,
+      "alpha_mut_max_cos_drift": 0.3151690661907196
+    },
+    "t27": {
+      "raw_so_dist": 1.4087706621606,
+      "raw_o3_hol": 0.1847860611166925,
+      "euc_so_dist": 1.2656789083056281,
+      "euc_o3_hol": 0.17946248214456934,
+      "dirichlet_so_dist": 0.24924157723142817,
+      "dirichlet_o3_hol": 0.13834391663857593,
+      "so_reduction_vs_euc_pct": 80.30767712127799,
+      "o3_reduction_vs_euc_pct": 22.91206775623976
+    },
+    "t28": {
+      "n_layers": 24.0,
+      "n_trainable_params": 29184.0,
+      "n_positive_output_scales": 48.0,
+      "loss_task": 0.00422639911994338,
+      "loss_sheaf": 0.12153385579586029,
+      "sheaf_dirichlet": 8.382929081562907e-05,
+      "sheaf_holonomy_o3": 8.358547347597778e-05,
+      "entropy_ratio": 0.9997408755346833,
+      "thermo_efficiency_eta": 0.44787994426480593,
+      "pythagorean_ortho_err": 4.737977451870301e-09,
+      "cagrad_dot_task": 6.154329457785934e-05,
+      "cagrad_dot_sheaf": 0.0002970488858409226,
+      "max_ortho_err": 1.3747891216553398e-06
+    }
+  }
+}
