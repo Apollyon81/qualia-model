@@ -60,9 +60,18 @@
       "pillar": "REAL Voltron M6 D=2048 (L0 Conv + L2 Attn) PAT Training + Adapter Reload + Trainers Wiring + Champion",
       "metric_name": "real_m6_d2048_loss_drop_pct",
       "before_val": 0.02209,
-      "after_val": 0.01841,
+      "after_val": 0.01805,
       "passed": true,
-      "summary": "Real M6 D=2048: step0_err=0.0e+00, 5-step PAT drop=-16.6%, M6_delta=0, ortho=1.7e-06, reload_err=0.0e+00; A100+Cloud wired=True; champion intact (144 tensors)"
+      "summary": "Real M6 D=2048: step0_err=0.0e+00, 5-step PAT+SU2 drop=-18.3%, M6_delta=0, ortho=1.7e-06, qgl=0.0772, reload_err=0.0e+00; A100+Cloud wired=True; champion intact (144 tensors)"
+    },
+    {
+      "test_id": "T41",
+      "pillar": "Production Runtime Module phase_holonomy_runtime.py (HolonomicSU2 D=2048, 7D OAM Bank, Gauge Monitor, I/O Guards)",
+      "metric_name": "max_runtime_invariant_err",
+      "before_val": 0.0,
+      "after_val": 2.384e-07,
+      "passed": true,
+      "summary": "HolonomicSU2 D=2048 ortho=4.4e-15, det=1.000000, mhe=2.4e-07, qgl=0.354; 7D OAM roundtrip=6.7e-10, gauge=0.0e+00; QPI+internal-|Ux|^2 guards active=True"
     }
   ],
   "raw": {
@@ -135,13 +144,28 @@
       "m6_present": 1.0,
       "step0_identity_err": 0.0,
       "d2048_loss_start": 0.02208925224840641,
-      "d2048_loss_end": 0.018413765355944633,
-      "d2048_loss_drop_pct": 16.63925447149049,
+      "d2048_loss_end": 0.018046919256448746,
+      "d2048_loss_drop_pct": 18.29999923265529,
       "d2048_m6_delta": 0.0,
-      "d2048_ortho": 1.722403339954326e-06,
-      "d2048_det": 0.9999963045120239,
+      "d2048_ortho": 1.749749344526208e-06,
+      "d2048_det": 0.999996542930603,
+      "d2048_qgl_norm": 0.07717774622142315,
       "reload_err": 0.0,
-      "n_saved_keys": 12.0
+      "n_saved_keys": 16.0
+    },
+    "t41_rt": {
+      "hl_d2048_ortho": 4.390647830484526e-15,
+      "hl_d2048_det": 0.9999999999999976,
+      "hl_d2048_parity": 0.0,
+      "hl_d2048_mhe_cos": 2.384185791015625e-07,
+      "hl_d2048_qgl": 0.35444092750549316,
+      "oam_7d_basis_err": 4.312363997703653e-10,
+      "oam_7d_roundtrip_err": 6.694319053665342e-10,
+      "mon_gauge_err": 0.0,
+      "eq51_lz": 1.2,
+      "qpi_wrap_guard_ok": 1.0,
+      "internal_sq_guard_ok": 1.0,
+      "balanced_err": 0.0
     }
   }
 }

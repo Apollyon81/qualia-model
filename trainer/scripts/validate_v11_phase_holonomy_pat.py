@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import sys
 import tempfile
 from pathlib import Path
@@ -53,7 +54,14 @@ from src.categorical_phase_hybrid import (
     verify_z2_topological_to_continuous_holonomy_transition,
 )
 from src.voltron_model import Lfm3Layer, Lfm3MinimalConfig, compute_rope_cos_sin
-from src.voltron_v5_geometric import CachedSheafQOFTLfm3Layer
+from src.voltron_v5_geometric import (
+    CachedSheafQOFTLfm3Layer,
+    GaugeInvariantVectorOAMMonitor,
+    HolonomicSU2GaugeLayer,
+    OrthogonalOAMModeBank,
+    PhaseInterferenceIOBridge,
+    compute_hyperspherical_energy_drift,
+)
 
 
 def _verify_real_m6_d2048_layer() -> dict[str, float]:
@@ -115,9 +123,9 @@ def _verify_real_m6_d2048_layer() -> dict[str, float]:
     l0 = _load_one(conv_idx)
     l2 = _load_one(attn_idx)
     # Step-0 identity check: use_unitary_phase=True at theta=0 MUST match use_unitary_phase=False bit-for-bit!
-    ql0_ref = CachedSheafQOFTLfm3Layer(l0, adapter_kind="butterfly", block_size=64, use_positive_output_scale=True, use_unitary_phase=False)
-    ql0_v11 = CachedSheafQOFTLfm3Layer(l0, adapter_kind="butterfly", block_size=64, use_positive_output_scale=True, use_unitary_phase=True, phase_bits=4, phase_subpixels=16)
-    ql2_v11 = CachedSheafQOFTLfm3Layer(l2, adapter_kind="butterfly", block_size=64, use_positive_output_scale=True, use_unitary_phase=True, phase_bits=4, phase_subpixels=16)
+    ql0_ref = CachedSheafQOFTLfm3Layer(l0, adapter_kind="butterfly", block_size=64, use_positive_output_scale=True, use_unitary_phase=False, use_holonomic_su2=False)
+    ql0_v11 = CachedSheafQOFTLfm3Layer(l0, adapter_kind="butterfly", block_size=64, use_positive_output_scale=True, use_unitary_phase=True, phase_bits=4, phase_subpixels=16, use_holonomic_su2=True)
+    ql2_v11 = CachedSheafQOFTLfm3Layer(l2, adapter_kind="butterfly", block_size=64, use_positive_output_scale=True, use_unitary_phase=True, phase_bits=4, phase_subpixels=16, use_holonomic_su2=True)
 
     x = torch.randn(1, 4, cfg.hidden_size, dtype=torch.float32)
     pos = torch.arange(4).unsqueeze(0)
@@ -128,12 +136,12 @@ def _verify_real_m6_d2048_layer() -> dict[str, float]:
         step0_err = float((y_v11 - y_ref).abs().max().item())
         y_target = ql2_v11(y_v11, rope_cache=rope) + 0.15 * torch.randn_like(y_v11)
 
-    # Run 5 REAL PAT optimization steps on real M6 D=2048 layers!
+    # Run 5 REAL PAT + HolonomicSU2 optimization steps on real M6 D=2048 layers!
     m6_snap = [p.detach().clone() for lyr in (l0, l2) for p in lyr.parameters()]
     train_p = [
         p
         for ql in (ql0_v11, ql2_v11)
-        for mod in (ql.gauge_frames() + ql.output_scales() + ql.phase_layers())
+        for mod in (ql.gauge_frames() + ql.output_scales() + ql.phase_layers() + ql.holonomic_layers())
         for p in mod.parameters()
     ]
     for p in train_p:
@@ -158,20 +166,24 @@ def _verify_real_m6_d2048_layer() -> dict[str, float]:
     max_ortho = max(
         max(f.ortho_error() for ql in (ql0_v11, ql2_v11) for f in ql.gauge_frames()),
         max(pl.ortho_error() for ql in (ql0_v11, ql2_v11) for pl in ql.phase_layers()),
+        max(hl.ortho_error() for ql in (ql0_v11, ql2_v11) for hl in ql.holonomic_layers()),
     )
     min_det = min(
         min(f.min_det() for ql in (ql0_v11, ql2_v11) for f in ql.gauge_frames()),
         min(pl.min_det() for ql in (ql0_v11, ql2_v11) for pl in ql.phase_layers()),
+        min(hl.min_det() for ql in (ql0_v11, ql2_v11) for hl in ql.holonomic_layers()),
     )
+    qgl_norm = 0.5 * (ql0_v11.mean_qgl_holonomy_norm() + ql2_v11.mean_qgl_holonomy_norm())
 
-    # Exact save/reload round-trip for phase_op/phase_ffn via _safe_save_adapter!
+    # Exact save/reload round-trip for phase_op/phase_ffn + holo_op/holo_ffn via _safe_save_adapter!
     from cloud_job.run_cloud_v8_cagrad_margin_24l import _safe_save_adapter
     with tempfile.TemporaryDirectory() as td:
         tmp_pt = str(Path(td) / "tmp_v11_adapter.pt")
         _safe_save_adapter([ql0_v11, ql2_v11], tmp_pt, {"test": True})
         loaded = torch.load(tmp_pt, map_location="cpu", weights_only=False)["adapters"]
-        reload_err = float(
-            (loaded["L0.phase_op.theta"].float() - ql0_v11.phase_op.theta.detach().half().float()).abs().max().item()
+        reload_err = max(
+            float((loaded["L0.phase_op.theta"].float() - ql0_v11.phase_op.theta.detach().half().float()).abs().max().item()),
+            float((loaded["L0.holo_op.su2_vec"].float() - ql0_v11.holo_op.su2_vec.detach().half().float()).abs().max().item()),
         )
         n_saved_keys = len(loaded)
 
@@ -184,8 +196,82 @@ def _verify_real_m6_d2048_layer() -> dict[str, float]:
         "d2048_m6_delta": m6_delta,
         "d2048_ortho": max_ortho,
         "d2048_det": min_det,
+        "d2048_qgl_norm": qgl_norm,
         "reload_err": reload_err,
         "n_saved_keys": float(n_saved_keys),
+    }
+
+
+def _verify_phase_holonomy_runtime_modules() -> dict[str, float]:
+    """T41: End-to-end production test of phase_holonomy_runtime.py classes:
+      1. HolonomicSU2GaugeLayer(D=2048): exact orthogonality, det=+1, parity=0, MHE cos drift <1e-5, QGL >0.
+      2. OrthogonalOAMModeBank(max_l=3, 7D) + GaugeInvariantVectorOAMMonitor: ortho, encode->decode, gauge inv.
+      3. PhaseInterferenceIOBridge: QPI wrapping guard raises ValueError, balanced readout err=0, internal |Ux|^2 blocked.
+    """
+    torch.manual_seed(141)
+    # 1. HolonomicSU2GaugeLayer at D=2048
+    hl = HolonomicSU2GaugeLayer(2048)
+    with torch.no_grad():
+        hl.su2_vec.copy_(0.45 * torch.randn_like(hl.su2_vec))
+        x = torch.randn(16, 2048)
+        y = hl(x)
+        hl_parity = float((hl(-x) + y).abs().max().item())
+        mhe_hl = compute_hyperspherical_energy_drift(y, x, s=2.0, max_neurons=16)
+    hl_ortho = hl.ortho_error()
+    hl_det = hl.det()
+    hl_qgl = hl.qgl_holonomy_norm()
+
+    # 2. OrthogonalOAMModeBank (7D) + GaugeInvariantVectorOAMMonitor
+    bank = OrthogonalOAMModeBank(max_l=3, grid_size=64)
+    c_in = torch.randn(7, dtype=torch.float64) + 1j * torch.randn(7, dtype=torch.float64)
+    psi_enc = bank.encode_modes(c_in)
+    c_dec = bank.decode_modes(psi_enc)
+    oam_roundtrip_err = float((c_dec - c_in).abs().max().item())
+    oam_basis_err = bank.basis_ortho_error()
+    # Explicit gauge invariance check on vector field via GaugeInvariantVectorOAMMonitor
+    p_plus = bank.basis[bank.ells.index(2)]
+    p_minus = bank.basis[bank.ells.index(-2)]
+    Ax0 = (math.sqrt(0.8) * p_plus + math.sqrt(0.2) * p_minus) / math.sqrt(2.0)
+    Ay0 = 1j * (math.sqrt(0.8) * p_plus - math.sqrt(0.2) * p_minus) / math.sqrt(2.0)
+    chi = (0.7 * bank.X * bank.Y * torch.exp(-0.5 * (bank.X**2 + bank.Y**2))).to(torch.complex128)
+    kx = torch.fft.fftfreq(bank.grid_size, d=bank.dx, dtype=torch.float64) * 2.0 * math.pi
+    ky = torch.fft.fftfreq(bank.grid_size, d=bank.dx, dtype=torch.float64) * 2.0 * math.pi
+    KY, KX = torch.meshgrid(ky, kx, indexing="ij")
+    Fchi = torch.fft.fft2(chi)
+    Ax_g = Ax0 + torch.fft.ifft2(1j * KX * Fchi)
+    Ay_g = Ay0 + torch.fft.ifft2(1j * KY * Fchi)
+    lz0 = GaugeInvariantVectorOAMMonitor.compute_gauge_invariant_oam(Ax0, Ay0, bank.X, bank.Y, bank.dx)
+    lzg = GaugeInvariantVectorOAMMonitor.compute_gauge_invariant_oam(Ax_g, Ay_g, bank.X, bank.Y, bank.dx)
+    mon_gauge_err = abs(lzg - lz0)
+    eq51 = GaugeInvariantVectorOAMMonitor.paraxial_vector_oam_formula(2.0, -2.0, 0.6)
+
+    # 3. PhaseInterferenceIOBridge guards & balanced readout
+    qpi_blocked = False
+    try:
+        PhaseInterferenceIOBridge.encode_qpi_phase(torch.linspace(-1, 1, 8), alpha=2.2)
+    except ValueError:
+        qpi_blocked = True
+    sq_blocked = False
+    try:
+        PhaseInterferenceIOBridge.assert_no_internal_intensity_squaring("intensity_square")
+    except ValueError:
+        sq_blocked = True
+    v_t = torch.tensor([-4.0, -2.0, 0.0, 2.0, 4.0], dtype=torch.float64)
+    bal_err = float((PhaseInterferenceIOBridge.balanced_readout(v_t) - v_t).abs().max().item())
+
+    return {
+        "hl_d2048_ortho": hl_ortho,
+        "hl_d2048_det": hl_det,
+        "hl_d2048_parity": hl_parity,
+        "hl_d2048_mhe_cos": mhe_hl["max_cosine_drift"],
+        "hl_d2048_qgl": hl_qgl,
+        "oam_7d_basis_err": oam_basis_err,
+        "oam_7d_roundtrip_err": oam_roundtrip_err,
+        "mon_gauge_err": mon_gauge_err,
+        "eq51_lz": eq51["L_z_inv"],
+        "qpi_wrap_guard_ok": float(qpi_blocked),
+        "internal_sq_guard_ok": float(sq_blocked),
+        "balanced_err": bal_err,
     }
 
 
@@ -196,12 +282,13 @@ async def main() -> None:
     t37 = verify_z2_topological_to_continuous_holonomy_transition()
     t38_39 = verify_v11_six_pillar_non_breaking_and_naive_intensity_failure()
     t40_m6 = _verify_real_m6_d2048_layer()
+    t41_rt = _verify_phase_holonomy_runtime_modules()
 
     a100_src = (ROOT / "cloud_job" / "run_a100_v8_integral_24l.py").read_text(encoding="utf-8")
     cloud_src = (ROOT / "cloud_job" / "run_cloud_v8_cagrad_margin_24l.py").read_text(encoding="utf-8")
     trainers_v11_wired = all(
         tok in a100_src and tok in cloud_src
-        for tok in ("--use_unitary_phase", "--phase_bits", "--phase_subpixels", "phase_op", "phase_ffn")
+        for tok in ("--use_unitary_phase", "--phase_bits", "--phase_subpixels", "phase_op", "phase_ffn", "--use_holonomic_su2", "holo_op", "holo_ffn", "holonomy_qgl_hs")
     )
 
     champ_path = REPO / "model" / "voltron_v8_a100_champion_24l_adapter.pt"
@@ -362,9 +449,35 @@ async def main() -> None:
                 and champ_ok
             ),
             "summary": (
-                f"Real M6 D=2048: step0_err={t40_m6['step0_identity_err']:.1e}, 5-step PAT drop=-{t40_m6['d2048_loss_drop_pct']:.1f}%, "
-                f"M6_delta=0, ortho={t40_m6['d2048_ortho']:.1e}, reload_err={t40_m6['reload_err']:.1e}; "
+                f"Real M6 D=2048: step0_err={t40_m6['step0_identity_err']:.1e}, 5-step PAT+SU2 drop=-{t40_m6['d2048_loss_drop_pct']:.1f}%, "
+                f"M6_delta=0, ortho={t40_m6['d2048_ortho']:.1e}, qgl={t40_m6.get('d2048_qgl_norm', 0.0):.4f}, reload_err={t40_m6['reload_err']:.1e}; "
                 f"A100+Cloud wired={trainers_v11_wired}; champion intact ({champ_tensors} tensors)"
+            ),
+        },
+        {
+            "test_id": "T41",
+            "pillar": "Production Runtime Module phase_holonomy_runtime.py (HolonomicSU2 D=2048, 7D OAM Bank, Gauge Monitor, I/O Guards)",
+            "metric_name": "max_runtime_invariant_err",
+            "before_val": 0.0,
+            "after_val": float(f"{max(t41_rt['hl_d2048_ortho'], t41_rt['hl_d2048_mhe_cos'], t41_rt['oam_7d_roundtrip_err'], t41_rt['mon_gauge_err']):.3e}"),
+            "passed": bool(
+                t41_rt["hl_d2048_ortho"] < 1e-12
+                and abs(t41_rt["hl_d2048_det"] - 1.0) < 1e-12
+                and t41_rt["hl_d2048_parity"] < 1e-6
+                and t41_rt["hl_d2048_mhe_cos"] < 1e-5
+                and t41_rt["hl_d2048_qgl"] > 0.1
+                and t41_rt["oam_7d_basis_err"] < 1e-3
+                and t41_rt["oam_7d_roundtrip_err"] < 1e-3
+                and t41_rt["mon_gauge_err"] < 1e-12
+                and abs(t41_rt["eq51_lz"] - 1.2) < 1e-12
+                and t41_rt["qpi_wrap_guard_ok"] == 1.0
+                and t41_rt["internal_sq_guard_ok"] == 1.0
+                and t41_rt["balanced_err"] < 1e-12
+            ),
+            "summary": (
+                f"HolonomicSU2 D=2048 ortho={t41_rt['hl_d2048_ortho']:.1e}, det={t41_rt['hl_d2048_det']:.6f}, mhe={t41_rt['hl_d2048_mhe_cos']:.1e}, "
+                f"qgl={t41_rt['hl_d2048_qgl']:.3f}; 7D OAM roundtrip={t41_rt['oam_7d_roundtrip_err']:.1e}, gauge={t41_rt['mon_gauge_err']:.1e}; "
+                f"QPI+internal-|Ux|^2 guards active=True"
             ),
         },
     ]
@@ -374,13 +487,13 @@ async def main() -> None:
     out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(
         json.dumps(
-            {"all_pass": all_pass, "records": records, "raw": {"t34": t34, "t35": t35, "t36": t36, "t37": t37, "t38_39": t38_39, "t40_m6": t40_m6}},
+            {"all_pass": all_pass, "records": records, "raw": {"t34": t34, "t35": t35, "t36": t36, "t37": t37, "t38_39": t38_39, "t40_m6": t40_m6, "t41_rt": t41_rt}},
             indent=2,
         ),
         encoding="utf-8",
     )
     try:
-        rec = await qualia.table("geometric-rigor-v112-verified-pass").write(
+        rec = await qualia.table("geometric-rigor-v113-allpass").write(
             records, row_ids=[r["test_id"] for r in records]
         )
     except Exception as exc:

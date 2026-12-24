@@ -130,6 +130,8 @@ def _safe_save_adapter(
             ("out_scale_ffn", ql.out_scale_ffn),
             ("phase_op", ql.phase_op),
             ("phase_ffn", ql.phase_ffn),
+            ("holo_op", ql.holo_op),
+            ("holo_ffn", ql.holo_ffn),
         ]:
             if mod is None:
                 continue
@@ -181,12 +183,13 @@ def run_dry_run_24l_smoke() -> dict[str, float]:
             use_unitary_phase=True,
             phase_bits=4,
             phase_subpixels=16,
+            use_holonomic_su2=True,
         )
         for lyr in base_layers
     ]
     params = []
     for ql in qoft_layers:
-        for mod in ql.gauge_frames() + ql.output_scales() + ql.phase_layers():
+        for mod in ql.gauge_frames() + ql.output_scales() + ql.phase_layers() + ql.holonomic_layers():
             for p in mod.parameters():
                 p.requires_grad_(True)
                 params.append(p)
@@ -287,8 +290,9 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
             use_unitary_phase=bool(args.use_unitary_phase),
             phase_bits=args.phase_bits,
             phase_subpixels=int(args.phase_subpixels),
+            use_holonomic_su2=bool(args.use_holonomic_su2),
         ).to(device)
-        for f in ql.gauge_frames() + ql.phase_layers():
+        for f in ql.gauge_frames() + ql.phase_layers() + ql.holonomic_layers():
             all_frames.append(f)
             for p in f.parameters():
                 p.requires_grad_(True)
@@ -593,6 +597,7 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                     "use_unitary_phase": bool(args.use_unitary_phase),
                     "phase_bits": args.phase_bits,
                     "phase_subpixels": int(args.phase_subpixels),
+                    "use_holonomic_su2": bool(args.use_holonomic_su2),
                     "epoch_saved": ep + 1,
                     "val_metrics": ve,
                 },
@@ -614,6 +619,8 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
         "use_unitary_phase": bool(args.use_unitary_phase),
         "phase_bits": args.phase_bits,
         "phase_subpixels": int(args.phase_subpixels),
+        "use_holonomic_su2": bool(args.use_holonomic_su2),
+        "holonomy_qgl_hs": float(sum(ql.mean_qgl_holonomy_norm() for ql in qoft_layers) / max(len(qoft_layers), 1)),
         "cagrad_c": float(args.cagrad_c),
         "lambda_margin": float(args.lambda_margin),
         "margin_tau": float(args.margin_tau),
@@ -646,6 +653,7 @@ def main() -> int:
     ap.add_argument("--use_unitary_phase", action="store_true", help="Enable v11 partitionable UnitaryPhaseLayerSO2 (PAT + irrational-slope SLM)")
     ap.add_argument("--phase_bits", type=int, default=None, help="Optional finite-bit SLM quantization for PAT forward (e.g. 4 or 8)")
     ap.add_argument("--phase_subpixels", type=int, default=16, help="Irrational-slope subpixels per phase modulator (Harrison 2022)")
+    ap.add_argument("--use_holonomic_su2", action="store_true", help="Enable v11.2 continuous non-Abelian HolonomicSU2GaugeLayer (phase x polarization + QGL)")
     ap.add_argument("--use_fisher_ng", action="store_true", help="Enable Amari Fisher Natural Gradient trust-region preconditioner")
     ap.add_argument("--cagrad_c", type=float, default=0.5)
     ap.add_argument("--lambda_cos", type=float, default=0.30)

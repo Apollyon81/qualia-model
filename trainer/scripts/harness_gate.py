@@ -6,7 +6,7 @@ Implements concrete, failure-paid Harness Engineering checks (Anthropic / OpenAI
   G3. Clean workspace wall (forbids leftover _tmp_*.py or *.preview.png artifacts).
   G4. Model integrity wall (prevents overwriting ~826 MB base checkpoint with ~0.9 MB adapter).
   G5. Code invariants wall (C1 Tikhonov polar, C2 C^inf Tequila, C4 no Hard-STE default, C6 Lie momentum).
-  G6. Real end-to-end verification suites v6 (12/12) + v7 (6/6) + v8 (5/5) + v9 (5/5) + v10 (5/5) + v11 (7/7) = 40/40 PASS with loud exit codes.
+  G6. Real end-to-end verification suites v6 (12/12) + v7 (6/6) + v8 (5/5) + v9 (5/5) + v10 (5/5) + v11 (8/8) = 41/41 PASS with loud exit codes.
   G7. Structured run trace appended to trainer/results/harness_trace.jsonl.
 
 Usage:
@@ -128,9 +128,22 @@ def check_code_invariants(src_dir: Path) -> tuple[bool, str]:
         "def compute_orthogonal_sheaf_dirichlet_loss",
         "def irrational_slope_phase_quantize",
         "class UnitaryPhaseLayerSO2",
+        "HolonomicSU2GaugeLayer",
+        "OrthogonalOAMModeBank",
+        "GaugeInvariantVectorOAMMonitor",
+        "PhaseInterferenceIOBridge",
     ):
         if sym_v9 not in v5:
             failures.append(f"v9/v10/v11: voltron_v5_geometric.py missing {sym_v9}")
+    phr = (src_dir / "phase_holonomy_runtime.py").read_text(encoding="utf-8")
+    for sym_p in (
+        "class HolonomicSU2GaugeLayer",
+        "class OrthogonalOAMModeBank",
+        "class GaugeInvariantVectorOAMMonitor",
+        "class PhaseInterferenceIOBridge",
+    ):
+        if sym_p not in phr:
+            failures.append(f"v11.3: phase_holonomy_runtime.py missing {sym_p}")
     for sym in (
         "class DissipativeOscillatorIMEX",
         "class HybridTernaryPhaseSynapse",

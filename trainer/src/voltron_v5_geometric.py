@@ -32,6 +32,12 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from src.balanced_ternary_2trit import BalancedTernary2TritLinear
+from src.phase_holonomy_runtime import (
+    GaugeInvariantVectorOAMMonitor,
+    HolonomicSU2GaugeLayer,
+    OrthogonalOAMModeBank,
+    PhaseInterferenceIOBridge,
+)
 from src.rotations_ternary import apply_block_hadamard, apply_block_orthogonal
 from src.voltron_model import Lfm3Layer, apply_rope, make_causal_attn_mask
 
@@ -411,6 +417,7 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         use_unitary_phase: bool = False,
         phase_bits: Optional[int] = None,
         phase_subpixels: int = 16,
+        use_holonomic_su2: bool = False,
     ):
         super().__init__()
         self.base = base_layer
@@ -426,6 +433,7 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         self.use_unitary_phase = bool(use_unitary_phase)
         self.phase_bits = phase_bits
         self.phase_subpixels = int(phase_subpixels)
+        self.use_holonomic_su2 = bool(use_holonomic_su2)
 
         def _make_frame(dim: int) -> Optional[nn.Module]:
             if adapter_kind == "none":
@@ -457,6 +465,10 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
             if self.use_unitary_phase
             else None
         )
+        # Continuous non-Abelian holonomic control SU(2)^{D/4} -> SO(4)^{D/4} inside residual branches
+        # (Zanardi & Rasetti quant-ph/9904011; Impens & Guery-Odelin 2605.28754v1 QGL)
+        self.holo_op = HolonomicSU2GaugeLayer(D) if self.use_holonomic_su2 else None
+        self.holo_ffn = HolonomicSU2GaugeLayer(D) if self.use_holonomic_su2 else None
 
     def gauge_frames(self) -> list[nn.Module]:
         out = []
@@ -478,6 +490,20 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
             if p is not None:
                 out.append(p)
         return out
+
+    def holonomic_layers(self) -> list[HolonomicSU2GaugeLayer]:
+        out = []
+        for h in (self.holo_op, self.holo_ffn):
+            if h is not None:
+                out.append(h)
+        return out
+
+    @torch.no_grad()
+    def mean_qgl_holonomy_norm(self) -> float:
+        hl = self.holonomic_layers()
+        if not hl:
+            return 0.0
+        return float(sum(h.qgl_holonomy_norm() for h in hl) / len(hl))
 
     def _forward_attn_cached(
         self,
@@ -632,6 +658,8 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
             op_out = self._forward_conv_cached(x_op, conv_cache=layer_cache)
         if self.phase_op is not None:
             op_out = self.phase_op(op_out)
+        if self.holo_op is not None:
+            op_out = self.holo_op(op_out)
         if self.out_scale_op is not None:
             op_out = self.out_scale_op(op_out)
         if self.base.use_sandwich_norm:
@@ -641,6 +669,8 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         ffn_out = self._forward_ffn_cached(self.base.ffn_norm(h))
         if self.phase_ffn is not None:
             ffn_out = self.phase_ffn(ffn_out)
+        if self.holo_ffn is not None:
+            ffn_out = self.holo_ffn(ffn_out)
         if self.out_scale_ffn is not None:
             ffn_out = self.out_scale_ffn(ffn_out)
         if self.base.use_sandwich_norm:

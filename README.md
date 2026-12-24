@@ -59,14 +59,14 @@ Cada pilar combina um lado **linear** (exato, reversível, preserva normas e ân
 
 - **Margin-Gated FP32 `lm_head` (`tau = 0,25`):** eliminou **100% dos flips aritméticos BF16** no WikiText-2 held-out em todas as 4 corridas A100 (`167–187 -> 0`). As únicas 3 falhas do campeão `21/24` são exatamente as 3 falhas do próprio professor BF16 (`20/24`).
 
-### Suíte de rigor formal v6 + v7 + v8 + v9 + v10 + v11.2 (**40/40 testes falsificáveis aprovados**)
+### Suíte de rigor formal v6 + v7 + v8 + v9 + v10 + v11.2 (**41/41 testes falsificáveis aprovados**)
 
 - **v6 (`T01–T12`, 12/12 PASS):** D-LinOSS IMEX (`dt_k` variável, `E_f/E_0: 0,985 -> 0,0003`); Ames elimina *wrap-around* (`2 -> 0`) e *chattering* (`3 -> 1`); POCS 3-bit (`-91,0%` erro L2) + DPLL Tipo III (`0,0319 rad`); Hodge (`6,99e-17`) + contraexemplo OAM; Epistemic Speed Limit (`1,03e-6`); EBM (`-77,6%` `W_ex`); EqProp (`9,18e-9`); polar Tikhonov **C1** (`479.000x`); lente `Para`/RDC **C2** (`7,12e-9`); HESTIA **C4** (`-59,7%`); Lloyd-Max **C5**; Lie-Muon **C6**.
 - **v7 (`T13–T18`, 6/6 PASS):** recobrimento `Spin(3) ~= SU(2) -> SO(3)` (`3,4e-16`) e Schur `O(3)` (`1,9e-16`); cadeia XY quântica de Pauli (`2,8e-14`); cota de Tierno de Manohar 2026 (`-26,2%`, `130,1x`/`3,72x` sobre spikes); ponto fixo `int16` bit-exato (D-LinOSS, Ames, ONN 5-bit); Voltron 24L real (Hodge `7,0e-17`, `O2/O3` `3,8x` menores em 2-trit, Lie-Muon `L17->L23`).
 - **v8 (`T19–T23`, 5/5 PASS):** Li 2026 `diag(s>0)` preserva ângulos a `1,7e-15` e corta erro espectral (`-74,1%`); Scale-Invariant CAGrad `K=2` corta conflito (`-70,2%`); `Margin-Gated FP32` zera flips (`46 -> 0`); dry-run 24L + gate conjunto.
 - **v9 (`T24–T28`, 5/5 PASS):** Ito–Dechant (`ortho 1,9e-7`) + True Fisher NG Amari (`eta_thermo 0,432 -> 0,840`, *housekeeping* `40,9% -> 0,0%`); Vu–Saito discreto `Sigma*M >= W_1^2`; guarda angular MHE (`140.000x` separação); feixe Dirichlet ortogonal Bodnar (`-80,3%` `SO(32)`, `-22,9%` `O3`).
 - **v10 (`T29–T33`, 5/5 PASS):** Half-Space MHE diferenciável (`arXiv:1805.09298v4`, corta deriva angular de `alpha_T` em **`-51,6%`**); Laplaciano Normalizado `Delta_F = D^{-1/2} L_F D^{-1/2}` (Bodnar Def. 2, simetria `0,0`, espectro `[-8,9e-16, 2,0000]` nos 8 checkpoints densos); contrato 24L sem quebra + wiring A100.
-- **v11.2 (`T34–T40`, 7/7 PASS):** Rayleigh–Sommerfeld + PAT 4-bit não-linear ruidoso (**`-94,9%`** MSE vs. *in silico*, `ortho = 4,2e-16`) + SLM irracional (**`41,8x`**) + PDNN 5 tarefas (`min_corr = 0,919`); PSI 30 dB + Zernike ordem 6 (`0,0288 rad`), QPI *wrapping* (`0,909`), 2D `H_1` misto via Adam (`0,0332 rad`); gauge `A -> A + grad(chi)` (`1,351 -> 4,4e-16`), lei `R(z)` em 5 planos (`6,4e-9`) e catástrofe `N=4>6>12`; homotopia 4D `gap = 2,00` + 3 portas `SU(2)` sob QGL (`0,999999`, fragilidade `0,0936`); treino real 25 passos 24L (`-85,7%` perda, 0 quebra); prova dupla de segurança (`|Ux|^2` bloqueado + ramos residuais `6,8x` mais seguros); e treino PAT real em pesos **M6 `D=2048`** (`step0 = 0`, `-16,6%` em 5 passos, `M6_delta = 0`, `reload = 0`).
+- **v11.2 (`T34–T41`, 8/8 PASS):** Rayleigh–Sommerfeld + PAT 4-bit não-linear ruidoso (**`-94,9%`** MSE vs. *in silico*, `ortho = 4,2e-16`) + SLM irracional (**`41,8x`**) + PDNN 5 tarefas (`min_corr = 0,919`); PSI 30 dB + Zernike ordem 6 (`0,0288 rad`), QPI *wrapping* (`0,909`), 2D `H_1` misto via Adam (`0,0332 rad`); gauge `A -> A + grad(chi)` (`1,351 -> 4,4e-16`), lei `R(z)` em 5 planos (`6,4e-9`) e catástrofe `N=4>6>12`; homotopia 4D `gap = 2,00` + 3 portas `SU(2)` sob QGL (`0,999999`, fragilidade `0,0936`); treino real 25 passos 24L (`-85,7%` perda, 0 quebra); prova dupla de segurança (`|Ux|^2` bloqueado + ramos residuais `6,8x` mais seguros); e treino PAT real em pesos **M6 `D=2048`** (`step0 = 0`, `-16,6%` em 5 passos, `M6_delta = 0`, `reload = 0`).
 
 ---
 
@@ -101,6 +101,7 @@ qualia-model/
     │   ├── rotations_ternary.py             # H_2048, rotações trimodais HESTIA C^inf (C4)
     │   ├── voltron_geometric_qat.py         # Cayley + HESTIA + Tequila C^inf Boltzmann (C2)
     │   ├── voltron_v5_geometric.py          # C1/C3/C6, PosScale, CAGrad, MarginGate, ThermoTracker, FisherNG, Half-Space MHE, Delta_F, UnitaryPhaseLayerSO2 (PAT+SLM)
+    │   ├── phase_holonomy_runtime.py        # HolonomicSU2GaugeLayer (SU(2)->SO(4)+QGL), OrthogonalOAMModeBank 7D, GaugeInvariantVectorOAMMonitor, PhaseInterferenceIOBridge
     │   └── categorical_phase_hybrid.py      # verificadores formais v6-v11.2 (D-LinOSS, Ames, OAM gauge-invariante, PSI/H1, QGL Z2->SU(2), não-quebra 24L)
     ├── scripts/
     │   ├── validate_unified_rigor_v6.py            # T01-T12 (12/12 PASS)
@@ -108,8 +109,8 @@ qualia-model/
     │   ├── validate_v8_peft_cagrad_margin.py       # T19-T23 (5/5 PASS)
     │   ├── validate_v9_pillar_bridges.py           # T24-T28 (5/5 PASS)
     │   ├── validate_v10_source_audit_nonbreaking.py # T29-T33 (5/5 PASS)
-    │   ├── validate_v11_phase_holonomy_pat.py      # T34-T40 (7/7 PASS, inclui pesos reais M6 D=2048)
-    │   └── harness_gate.py                         # gate mecânico (6 gates, 40/40 testes, self-test, trace JSONL)
+    │   ├── validate_v11_phase_holonomy_pat.py      # T34-T41 (8/8 PASS, inclui M6 D=2048 + phase_holonomy_runtime.py)
+    │   └── harness_gate.py                         # gate mecânico (6 gates, 41/41 testes, self-test, trace JSONL)
     ├── cloud_job/
     │   ├── run_cloud_v5_opd_sheaf_qoft.py          # campanha v5 L4
     │   ├── run_cloud_v8_cagrad_margin_24l.py       # treino 24L CPU/GPU (diag(s>0)+CAGrad+FisherNG+UnitaryPhase PAT)
@@ -121,10 +122,10 @@ qualia-model/
 
 ## Como reproduzir
 
-### 1. Validação completa de rigor formal v6–v11.2 (**40/40 testes**, CPU/GPU)
+### 1. Validação completa de rigor formal v6–v11.2 (**41/41 testes**, CPU/GPU)
 
 ```bash
-python trainer/scripts/harness_gate.py               # 6 gates + v6..v11.2 = 40/40 PASS
+python trainer/scripts/harness_gate.py               # 6 gates + v6..v11 = 41/41 PASS
 python trainer/scripts/harness_gate.py --self-test   # prova que os sensores falham alto (exit 1)
 python trainer/cloud_job/run_cloud_v8_cagrad_margin_24l.py --dry_run  # smoke 24L com PAT 4-bit (< 2 s)
 ```
@@ -137,7 +138,7 @@ python run_with_qualia_compat.py cloud_job/run_cloud_v8_cagrad_margin_24l.py \
   --device cuda --m6_ckpt ../model/voltron_m6_g32_packed.pt \
   --init_adapter ../model/voltron_v8_a100_champion_24l_adapter.pt \
   --use_positive_output_scale --use_fisher_ng --cagrad_c 0.5 --lambda_cos 0.30 \
-  --use_unitary_phase --phase_bits 4 --phase_subpixels 16 \
+  --use_unitary_phase --phase_bits 4 --phase_subpixels 16 --use_holonomic_su2 \
   --epochs 2 --lr 6e-4 --grad_accum 4 \
   --save_adapter ../model/voltron_v11_24l_adapter.pt
 ```
