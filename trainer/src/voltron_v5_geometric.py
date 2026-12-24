@@ -1424,26 +1424,124 @@ def compute_hyperspherical_energy_drift(
         return out
 
 
+SHEAF_CKPT_LAYERS_DENSE = (5, 6, 11, 12, 17, 19, 20, 23)
+
+
+def compute_hyperspherical_energy_loss(
+    w_curr: torch.Tensor,
+    w_ref: Optional[torch.Tensor] = None,
+    s: float = 2.0,
+    half_space: bool = True,
+    max_neurons: int = 128,
+    eps: float = 1e-5,
+) -> tuple[torch.Tensor, dict[str, float]]:
+    """Differentiable Minimum Hyperspherical Energy (MHE) & Half-Space MHE loss
+    (Weiyang Liu et al., NeurIPS 2018, arXiv:1805.09298v4).
+
+    With half_space=True, forms virtual antipodal pairs {w_hat_k, -w_hat_k} so collinear
+    antiparallel neurons (w_hat_i = -w_hat_j) are explicitly penalized rather than treated
+    as maximally separated. When w_ref is supplied, protects the reference hyperspherical
+    geometry against angular collapse (e.g. during per-group alpha_T updates).
+    """
+    wc = w_curr.float()
+    if wc.ndim > 2:
+        wc = wc.reshape(wc.shape[0], -1)
+    if wc.shape[0] > max_neurons:
+        idx = torch.linspace(0, wc.shape[0] - 1, max_neurons, device=wc.device).long()
+        wc = wc[idx]
+        wr = w_ref.detach().float().reshape(w_ref.shape[0], -1)[idx] if w_ref is not None else None
+    else:
+        wr = w_ref.detach().float().reshape(w_ref.shape[0], -1) if w_ref is not None else None
+
+    def _hs_energy(W: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        Wn = F.normalize(W, p=2, dim=-1, eps=eps)
+        cos_mat = (Wn @ Wn.T).clamp(-1.0 + eps, 1.0 - eps)
+        n = Wn.shape[0]
+        mask = ~torch.eye(n, dtype=torch.bool, device=Wn.device)
+        d_pos_sq = (2.0 - 2.0 * cos_mat[mask]).clamp(min=eps)
+        e_pos = d_pos_sq.pow(-0.5 * float(s)).mean()
+        if not half_space:
+            return e_pos, cos_mat
+        # Half-space virtual antipodes {w_hat_k, -w_hat_k}: cross-distances ||w_i - (-w_j)||^2 = 2 + 2 cos(w_i, w_j)
+        # Exclude self-antipode (i == j, constant distance 2) so gradient focuses strictly on i != j collinearity.
+        d_neg_sq = (2.0 + 2.0 * cos_mat[mask]).clamp(min=eps)
+        e_hs = 0.5 * (e_pos + d_neg_sq.pow(-0.5 * float(s)).mean())
+        return e_hs, cos_mat
+
+    e_curr, cos_curr = _hs_energy(wc)
+    if wr is not None:
+        with torch.no_grad():
+            e_ref, cos_ref = _hs_energy(wr)
+        excess_mhe = F.relu(e_curr - e_ref) / e_ref.clamp(min=eps)
+        # Dimensionless relative Frobenius Gram-cosine distortion (O(1) scale regardless of neuron count N)
+        cos_rel = (cos_curr - cos_ref).pow(2).sum() / cos_ref.pow(2).sum().clamp(min=eps)
+        loss = excess_mhe + cos_rel
+        return loss, {
+            "mhe_curr": float(e_curr.detach().item()),
+            "mhe_ref": float(e_ref.detach().item()),
+            "mhe_excess_rel": float(excess_mhe.detach().item()),
+            "mhe_cos_rel": float(cos_rel.detach().item()),
+        }
+    return e_curr, {
+        "mhe_curr": float(e_curr.detach().item()),
+        "mhe_ref": float(e_curr.detach().item()),
+        "mhe_excess_rel": 0.0,
+        "mhe_cos_mse": 0.0,
+    }
+
+
+def build_normalized_sheaf_laplacian(F_edges: list[torch.Tensor]) -> torch.Tensor:
+    """Construct exact Normalized Orthogonal Sheaf Laplacian Delta_F = D^{-1/2} L_F D^{-1/2}
+    for an M-node linear layer chain with orthogonal O(k)-bundle restriction maps F_{m->m+1}
+    (Bodnar, Di Giovanni, Chamberlain, Lio & Bronstein, NeurIPS 2022, arXiv:2202.04579 Def. 2).
+
+    For edge e = (m, m+1): F_{m<=e} = F_edges[m] in SO(k), F_{m+1<=e} = I_k.
+    Since F^T F = I_k, block degree D_m = d_m * I_k (d_0 = d_{M-1} = 1, interior d_m = 2).
+    Guarantees Delta_F is symmetric PSD with spectrum strictly in [0, 2] and exact identity
+    x^T Delta_F x = sum_{m=0}^{M-2} || F_m D_m^{-1/2} x_m - D_{m+1}^{-1/2} x_{m+1} ||_2^2.
+    """
+    n_edges = len(F_edges)
+    M = n_edges + 1
+    k = F_edges[0].shape[0]
+    device = F_edges[0].device
+    dtype = torch.float64
+    L = torch.zeros(M * k, M * k, device=device, dtype=dtype)
+    deg = [0] * M
+    I_k = torch.eye(k, device=device, dtype=dtype)
+    for m, Fm in enumerate(F_edges):
+        F64 = Fm.detach().to(dtype=dtype)
+        deg[m] += 1
+        deg[m + 1] += 1
+        s0, s1 = m * k, (m + 1) * k
+        L[s0 : s0 + k, s0 : s0 + k] += F64.T @ F64
+        L[s1 : s1 + k, s1 : s1 + k] += I_k
+        L[s0 : s0 + k, s1 : s1 + k] -= F64.T
+        L[s1 : s1 + k, s0 : s0 + k] -= F64
+    inv_sqrt_d = torch.zeros(M * k, device=device, dtype=dtype)
+    for m in range(M):
+        inv_sqrt_d[m * k : (m + 1) * k] = 1.0 / math.sqrt(max(deg[m], 1))
+    Delta_F = (inv_sqrt_d[:, None] * L) * inv_sqrt_d[None, :]
+    return 0.5 * (Delta_F + Delta_F.T)
+
+
 def compute_orthogonal_sheaf_dirichlet_loss(
     stu_ckpts: list[torch.Tensor],
     ref_ckpts: list[torch.Tensor],
     proj_dim: int = 32,
     lambda_holonomy_o3: float = 0.5,
+    normalize_degree: bool = True,
 ) -> tuple[torch.Tensor, dict[str, float]]:
-    """Differentiable Orthogonal O(d)-Bundle Sheaf Dirichlet Energy + 2-Hop O3 Holonomy Loss
-    (Bodnar, Di Giovanni, Chamberlain, Lio & Bronstein, NeurIPS 2022, arXiv:2202.04579).
+    """Differentiable Normalized Orthogonal O(d)-Bundle Sheaf Dirichlet Energy + 2-Hop O3 Holonomy Loss
+    (Bodnar, Di Giovanni, Chamberlain, Lio & Bronstein, NeurIPS 2022, arXiv:2202.04579 Def. 2).
 
-    Replaces flat Euclidean MSE(dh_s, dh_t) in training with the true cellular sheaf Dirichlet
-    energy E_F(x) = (1/2) sum_e || F_{u->v} x_u - x_v ||^2 using exact teacher-conditioned
-    orthogonal restriction maps F_{u->v} in SO(k) (detached Kabsch SVD basis), plus 2-hop
-    triangle holonomy consistency F_{m+1->m+2} F_{m->m+1} x_m vs F_{m->m+2} x_m (directly
-    optimizing the SO(32) and O3 promotion-gate metrics during training!).
+    Implements E_F(x) = x^T Delta_F x = (1/2) sum_e || F_{u<=e} D_u^{-1/2} x_u - F_{v<=e} D_v^{-1/2} x_v ||_2^2
+    with exact teacher-conditioned SO(k) maps (detached Kabsch SVD) + 2-hop triangle holonomy O3.
     """
     assert len(stu_ckpts) == len(ref_ckpts) and len(stu_ckpts) >= 2
-    device = stu_ckpts[0].device
     M = len(stu_ckpts)
+    deg = [1 if (m == 0 or m == M - 1) else 2 for m in range(M)]
+    inv_sd = [1.0 / math.sqrt(d) if normalize_degree else 1.0 for d in deg]
 
-    # Flatten [B, T, D] -> [N_tok, D] and build detached orthonormal teacher PCA basis U_k [D, k]
     ref_flats = [c.detach().float().reshape(-1, c.shape[-1]) for c in ref_ckpts]
     stu_flats = [c.float().reshape(-1, c.shape[-1]) for c in stu_ckpts]
     D = ref_flats[0].shape[-1]
@@ -1456,7 +1554,6 @@ def compute_orthogonal_sheaf_dirichlet_loss(
         U_k = Vt[:k].T.contiguous()  # [D, k]
 
         def _fit_so_map(X_u: torch.Tensor, X_v: torch.Tensor) -> torch.Tensor:
-            # Exact Kabsch SO(k) transport map minimizing || X_u @ R^T - X_v ||_F
             Xn = F.normalize(X_u, p=2, dim=-1, eps=1e-6)
             Yn = F.normalize(X_v, p=2, dim=-1, eps=1e-6)
             U, _, Vh = torch.linalg.svd(Yn.T @ Xn, full_matrices=False)
@@ -1472,23 +1569,24 @@ def compute_orthogonal_sheaf_dirichlet_loss(
 
     stu_proj = [F.normalize(s @ U_k, p=2, dim=-1, eps=1e-6) for s in stu_flats]
 
-    # 1-hop Orthogonal Sheaf Dirichlet Energy: E_F(x_S) aligned with teacher O(k)-bundle maps
+    # 1-hop Normalized Orthogonal Sheaf Dirichlet Energy (Bodnar 2022 Def. 2)
     dirichlet_1hop = stu_proj[0].new_tensor(0.0)
     for m in range(M - 1):
-        # Transport student stalk m via teacher orthogonal restriction map F_{m->m+1}
-        x_trans = stu_proj[m] @ F_edges[m].T
-        # Excess Dirichlet residual relative to teacher's own harmonic residual
-        res_s = x_trans - stu_proj[m + 1]
-        res_t = ref_proj[m] @ F_edges[m].T - ref_proj[m + 1]
+        res_s = (inv_sd[m] * (stu_proj[m] @ F_edges[m].T)) - (inv_sd[m + 1] * stu_proj[m + 1])
+        res_t = (inv_sd[m] * (ref_proj[m] @ F_edges[m].T)) - (inv_sd[m + 1] * ref_proj[m + 1])
         dirichlet_1hop = dirichlet_1hop + (res_s - res_t).pow(2).mean() / (M - 1)
 
-    # 2-hop Triangle Holonomy consistency O3 via exact Bodnar (2022) O(k)-bundle Dirichlet energy
+    # 2-hop Triangle Holonomy consistency O3
     holonomy_2hop = stu_proj[0].new_tensor(0.0)
     if M >= 3:
         for m in range(M - 2):
             F_comp = F_edges[m + 1] @ F_edges[m]
-            res_s2 = (stu_proj[m] @ F_comp.T - stu_proj[m + 2]) - (ref_proj[m] @ F_comp.T - ref_proj[m + 2])
-            res_d2 = (stu_proj[m] @ F_2hop[m].T - stu_proj[m + 2]) - (ref_proj[m] @ F_2hop[m].T - ref_proj[m + 2])
+            res_s2 = (inv_sd[m] * (stu_proj[m] @ F_comp.T) - inv_sd[m + 2] * stu_proj[m + 2]) - (
+                inv_sd[m] * (ref_proj[m] @ F_comp.T) - inv_sd[m + 2] * ref_proj[m + 2]
+            )
+            res_d2 = (inv_sd[m] * (stu_proj[m] @ F_2hop[m].T) - inv_sd[m + 2] * stu_proj[m + 2]) - (
+                inv_sd[m] * (ref_proj[m] @ F_2hop[m].T) - inv_sd[m + 2] * ref_proj[m + 2]
+            )
             holonomy_2hop = holonomy_2hop + 0.5 * (res_s2.pow(2).mean() + res_d2.pow(2).mean()) / (M - 2)
 
     total = dirichlet_1hop + float(lambda_holonomy_o3) * holonomy_2hop

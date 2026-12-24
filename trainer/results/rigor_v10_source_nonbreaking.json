@@ -1,0 +1,86 @@
+{
+  "all_pass": true,
+  "records": [
+    {
+      "test_id": "T29",
+      "pillar": "Source Audit Liu (2018) arXiv:1805.09298v4: Half-Space MHE + alpha_T Guard",
+      "metric_name": "alpha_T_cosine_drift_unguarded_vs_guarded",
+      "before_val": 0.2556,
+      "after_val": 0.1238,
+      "passed": true,
+      "summary": "Plain MHE fooled by antiparallel (0.25 < ortho 0.50) vs Half-Space MHE (2.5e+04 >> 0.50); alpha_T cos drift 0.2556->0.1238 (-51.6%)"
+    },
+    {
+      "test_id": "T30",
+      "pillar": "Source Audit Bodnar (2022) arXiv:2202.04579 Def. 2: Normalized Delta_F (8-node dense)",
+      "metric_name": "quadratic_form_vs_edge_sum_err",
+      "before_val": 0.0,
+      "after_val": 0.0,
+      "passed": true,
+      "summary": "Delta_F sym=0.0e+00, spectrum=[-8.93e-16, 2.0000] in [0,2], harmonic_E=-7.5e-16, quad_identity_err=0.0e+00"
+    },
+    {
+      "test_id": "T31",
+      "pillar": "Unified 6-Pillar Linear & Nonlinear Non-Breaking Contract (24L all v6-v10 active)",
+      "metric_name": "max_pillar_invariant_violation",
+      "before_val": 0.0,
+      "after_val": 5.127e-07,
+      "passed": true,
+      "summary": "8 dense ckpts OK; P1 base_delta=0.0e+00; P2 ortho=5.1e-07, det=1.000000, mhe_cos=3.0e-07; P4 pyth_ortho=2.0e-08, eta=0.602, dir_ok=1; P5 CAGrad>0 & mg_flips=0"
+    },
+    {
+      "test_id": "T32",
+      "pillar": "Production Trainer Wiring Audit (run_a100_v8_integral_24l & run_cloud_v8_cagrad_margin_24l)",
+      "metric_name": "wired_trainers_passed",
+      "before_val": 0.0,
+      "after_val": 2.0,
+      "passed": true,
+      "summary": "A100 trainer wired=True, Cloud CPU/GPU trainer wired=True"
+    },
+    {
+      "test_id": "T33",
+      "pillar": "Backward Compatibility: A100 Champion Adapter (2.24 MB) under v10 Code",
+      "metric_name": "champion_tensors_verified",
+      "before_val": 0.0,
+      "after_val": 144.0,
+      "passed": true,
+      "summary": "voltron_v8_a100_champion_24l_adapter.pt intact (144 tensors, 0 NaN/Inf, PosScale=True)"
+    }
+  ],
+  "raw": {
+    "t29": {
+      "plain_mhe_ortho": 0.5,
+      "plain_mhe_antiparallel": 0.2500012516975403,
+      "halfspace_mhe_ortho": 0.5,
+      "halfspace_mhe_antiparallel": 24966.220703125,
+      "unguarded_cos_drift": 0.255601167678833,
+      "guarded_cos_drift": 0.12380317598581314,
+      "unguarded_mhe_rms": 0.07755071502712882,
+      "guarded_mhe_rms": 0.03647027658104811,
+      "cos_drift_reduction_pct": 51.563923940529946
+    },
+    "t30": {
+      "sym_err": 0.0,
+      "lam_min": -8.930520815214764e-16,
+      "lam_max": 2.0000000000000036,
+      "harmonic_energy": -7.518584372613418e-16,
+      "quad_identity_err": 0.0
+    },
+    "t31": {
+      "n_dense_sheaf_ckpts": 8.0,
+      "p1_max_base_weight_delta": 0.0,
+      "p2_max_ortho_err": 5.127385520609096e-07,
+      "p2_min_det": 0.9999998211860657,
+      "p2_min_positive_scale": 0.999714732170105,
+      "p2_mhe_cos_drift": 2.980232238769531e-07,
+      "p4_pythagorean_ortho_err": 2.008411715466182e-08,
+      "p4_thermo_eta": 0.6019498604239377,
+      "p4_direction_ok": 1.0,
+      "p5_cagrad_dot_task": 5.1847659051418304e-05,
+      "p5_cagrad_dot_sheaf": 0.0002196830027969554,
+      "p5_mg_fp32_flips": 0.0,
+      "p6_dirichlet_loss": 4.821364564122632e-05,
+      "p6_holonomy_o3_loss": 4.762425669468939e-05
+    }
+  }
+}

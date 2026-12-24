@@ -402,3 +402,39 @@ A auditoria direta do código real após a campanha A100 (`472287e`) revelou qua
 | `T26` | `P1 <-> P2 <-> P5` | Weiyang Liu et al. (*NeurIPS 2018*, `arXiv:1805.09298`, MHE) | Mutação `alpha_T` por grupo: deriva MHE par-a-par `0,0478`, deriva cosseno `0,3152` | `M6` congelado + `SO(d)` + `diag(s>0)`: deriva MHE `3,4e-7` (`140.000x` menor), cosseno `1,2e-6` (`260.000x` menor) | **PASS** |
 | `T27` | `P3/P6 <-> P5` | Bodnar, Di Giovanni, Chamberlain, Liò & Bronstein (*NeurIPS 2022*, `arXiv:2202.04579`, Oxford/Cambridge) | MSE euclidiano legado sob normas heterogêneas: `SO(32) = 1,2657`, `O3 = 0,1795` | Energia de Dirichlet `O(d)`-bundle + `O3`: `SO(32) = 0,2492` (`-80,3%`), `O3 = 0,1383` (`-22,9%`) | **PASS** |
 | `T28` | 24L Integrado | `ThermodynamicLearningTracker` + `compute_orthogonal_sheaf_dirichlet_loss` em `run_cloud_v8_cagrad_margin_24l.py` | Sem telemetria termodinâmica nem entropia/Dirichlet ao vivo | 24L ao vivo: `eta_thermo = 0,448`, `ortho = 4,7e-9`, `H(p_S)/H(p_T) = 1,000`, `dirichlet = 0,0001`, `O3 = 0,0001` | **PASS** |
+
+### 8.8 Extensão v10: Auditoria Fonte-a-Código, Melhorias de Fidelidade no Treinador A100 e Contrato de Não-Quebra dos 6 Pilares (`T29–T33`, 5/5 PASS)
+
+*(Registro concentrado exclusivamente neste documento, sem alterações paralelas em `README.md` ou `PROGRESS.md`.)*
+
+Após a integração das pontes `v9`, cada mecanismo importado da literatura online foi confrontado novamente com as equações originais dos artigos primários e com o treinador de produção A100 (`trainer/cloud_job/run_a100_v8_integral_24l.py`). A auditoria revelou e corrigiu quatro lacunas reais de fidelidade e cobertura:
+
+1. **Half-Space MHE diferenciável (`arXiv:1805.09298v4`, Liu et al., NeurIPS 2018):** o MHE simples sobre `{\hat{w}_k}` atribuía energia mínima (`0,25 < 0,50`) a pares antiparalelos `\hat{w}_2 = -\hat{w}_1` (redundância linear), e a implementação anterior era apenas sensor `no_grad`. Implementou-se `compute_hyperspherical_energy_loss(..., half_space=True)` em `trainer/src/voltron_v5_geometric.py` com pares virtuais antípodas `{\hat{w}_k, -\hat{w}_k}` e normalização adimensional relativa de Gram-cosseno `||C - C_ref||_F^2 / ||C_ref||_F^2`.
+2. **Laplaciano de Feixe Normalizado por Grau (`arXiv:2202.04579`, Bodnar et al., NeurIPS 2022, Def. 2):** adicionou-se a normalização `D_v^{-1/2}` (`d_0 = d_{M-1} = 1`, nós interiores `d_m = 2`) em `compute_orthogonal_sheaf_dirichlet_loss` e o construtor explícito `build_normalized_sheaf_laplacian` (`Delta_F = D^{-1/2} L_F D^{-1/2}`), garantindo espectro em `[0, 2]`.
+3. **Cobertura das 3 fronteiras de pico da A100 e integração total em `run_a100_v8_integral_24l.py`:** adicionou-se `SHEAF_CKPT_LAYERS_DENSE = (5, 6, 11, 12, 17, 19, 20, 23)` (`--sheaf_ckpts dense`), cobrindo os 3 saltos críticos `L5->6`, `L11->12` e `L19->20`, além de conectar `ThermodynamicLearningTracker` (Ito–Dechant), `--use_fisher_ng` (Amari), `--lambda_mhe` (guarda Half-Space MHE quando `--train_alpha` estiver ativo) e `--use_dirichlet_sheaf` diretamente no loop A100.
+4. **Verificador unificado de não-quebra entre os 6 pilares (`verify_six_pillar_non_breaking_contract`):** executa um passo real de 24 camadas com **todas** as melhorias online (`v6–v10`) ativas simultaneamente para provar que nenhuma correção quebra a conexão linear (`1 -> 2 -> 3 -> 6`) nem não-linear (`1 -> 4 -> 5`, `4 <-> 5`, `6 <-> 2,3`, `1 <-> 2`).
+
+#### Tabela de auditoria fonte-a-código e contrato de não-quebra (`T29–T33`, 5/5 PASS) [[claim:C-96aaa3b98bdc]]
+
+| Teste | Fonte primária / Contrato auditado | Evidência numérica verificada | Não-quebra entre pilares |
+| --- | --- | --- | --- |
+| `T29` | Weiyang Liu et al. (`arXiv:1805.09298v4`, Sec. 3.2 Half-Space MHE) | MHE simples enganado por antiparalelo (`0,25 < 0,50`) vs. Half-Space MHE (`2,5e+04 >> 0,50`); guarda diferenciável reduz deriva cosseno de `alpha_T` em **`-51,6%`** (`0,2556 -> 0,1238`) | Preserva `P1 <-> P2 <-> P5` sob `alpha_T` sem alterar `SO(d) + diag(s>0)` |
+| `T30` | Bodnar et al. (`arXiv:2202.04579`, Def. 2 `Delta_F = D^{-1/2} L_F D^{-1/2}`, 8 nós densos) | Simetria `0,0e+00`, espectro `[-8,93e-16, 2,0000]` em `[0, 2]`, seção harmônica `-7,5e-16`, identidade `x^T Delta_F x == soma de arestas` com erro **`0,0e+00`** | Mantém `P2/P3 <-> P6` e reduz `SO(32)` em `-70,0%` e `O3` em `-16,6%` em `T27` |
+| `T31` | Contrato unificado dos 6 pilares em 24 camadas (`v6–v10` simultâneos: Li 2026 + CAGrad + Du 2026 + Ito–Dechant + Amari + Liu MHE + Bodnar `Delta_F`) | `P1`: `base_delta = 0,0e+00`; `P2`: `ortho = 5,1e-7`, `det = 1,000000`, `s > 0`, `mhe_cos = 3,0e-7`; `P4`: `pyth_ortho = 2,0e-8`, `eta_thermo = 0,602`, `dir_ok = 1`; `P5`: `CAGrad > 0` em ambos e `mg_flips = 0`; `P6`: 8 ckpts densos finitos | **Zero quebra** nas conexões lineares e não-lineares dos 6 pilares |
+| `T32` | Integração nos treinadores de produção (`run_a100_v8_integral_24l.py` e `run_cloud_v8_cagrad_margin_24l.py`) | Telemetria Ito–Dechant, `--use_fisher_ng`, `--lambda_mhe`, `--sheaf_ckpts dense` e `Delta_F` verificados nos 2 scripts | Paridade entre treino CPU/GPU e suítes formais |
+| `T33` | Retrocompatibilidade do campeão A100 (`model/voltron_v8_a100_champion_24l_adapter.pt`, `2,24 MB`) | `144` tensores íntegros (`0` NaN/Inf, `use_positive_output_scale=True`) sob o código `v10` | Preserva 100% o campeão `21/24` sobre `M6` congelado |
+
+#### Matriz de confirmação cruzada: fontes online vs. integridade linear/não-linear dos 6 pilares
+
+| Fonte online aplicada | Regime afetado | Invariante linear preservado | Invariante não-linear preservado | Verificado em |
+| --- | --- | --- | --- | --- |
+| Xiaoyu Li et al. (`2610.12728`, `diag(s>0)`) | `P2 <-> P1` | Ângulos hiperesféricos (`1,7e-15` / `3,0e-7`) | Espectro singular `-74,1%` sem mutar trits | `T19`, `T31` |
+| Bo Liu et al. (`2110.14048v2`, CAGrad `K=2`) | `P5 <-> P6` | Direção conjunta no tangente (`<d, g_i> > 0`) | Elimina conflito 10:1 (`-70,2%` em `f2`) | `T20`, `T31` |
+| Du et al. (`2609.26621v1`, Margin-Gated FP32) | `P5` (inferência) | Logits FP32 exatos na fronteira top-2 | `0` flips BF16 (100% eliminados em `~12–15%` tokens) | `T21`, `T31` |
+| Ito et al. (`2512.22890v1`, `2209.00527v9`) | `P4 <-> P5` | Ortogonalidade pitagórica `<f_ex, f_hk>_G = 0` (`2,0e-8`) | Separa progresso útil de *housekeeping* (`eta_thermo`) | `T24`, `T28`, `T31` |
+| Amari et al. (`1808.07172v1`, Fisher NG) | `P4 <-> P5` | Elemento de linha Riemanniano `ds^2 = dtheta^T G dtheta` | Trust-region evita overshoot e reduz `F` sem quebrar `det=+1` | `T24`, `T31` |
+| Vu & Saito (`2206.02684`, *PRX* 2023) | `P1 <-> P4` | Cota `m_{xy} <= (a_{xy}+a_{yx})/2` | `Sigma*M >= W_1^2` na cadeia discreta 2-trit de 9 estados | `T25` |
+| Weiyang Liu et al. (`1805.09298v4`, Half-Space MHE) | `P1 <-> P2 <-> P5` | Invariância exata sob `SO(d) + diag(s>0)` (`3,4e-7`) | Detecta antiparalelos e corta deriva angular de `alpha_T` (`-51,6%`) | `T26`, `T29`, `T31` |
+| Bodnar et al. (`2202.04579`, Def. 2 `Delta_F`) | `P3/P6 <-> P5` | Simetria `0,0`, espectro `[0, 2]`, núcleo harmônico `0` | Reduz `SO(32)` (`-70,0%`) e `O3` (`-16,6%`) em 8 ckpts densos | `T27`, `T30`, `T31` |
+
+A suíte `v10` (`validate_v10_source_audit_nonbreaking.py`) foi incorporada ao gate mecânico `trainer/scripts/harness_gate.py`, elevando a cobertura automática total para **33/33 testes falsificáveis** (`v6` 12 + `v7` 6 + `v8` 5 + `v9` 5 + `v10` 5).

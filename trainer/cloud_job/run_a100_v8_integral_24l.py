@@ -52,8 +52,12 @@ from src.voltron_eval_engine import HybridResidentRunner, run_capability_benchma
 from src.voltron_model import Lfm3MinimalConfig, Lfm3Layer, RMSNorm, compute_rope_cos_sin
 from src.voltron_v5_geometric import (
     CachedSheafQOFTLfm3Layer,
+    FisherNaturalPreconditioner,
+    SHEAF_CKPT_LAYERS_DENSE,
+    ThermodynamicLearningTracker,
     audit_so_sheaf_coherence_v5,
     cagrad_2task_combine,
+    compute_hyperspherical_energy_loss,
     compute_opd_sheaf_cagrad_losses,
     margin_gated_fp32_head_logits,
 )
@@ -827,7 +831,10 @@ async def run_experiment(args: argparse.Namespace) -> dict:
     rope_tr = {lt: compute_rope_cos_sin(cfg, lt, pos_tr, device, dtype) for lt in ("full_attention", "sliding_attention")}
     pos_val = torch.arange(val_tokens.shape[1], device=device).unsqueeze(0)
     rope_val = {lt: compute_rope_cos_sin(cfg, lt, pos_val, device, dtype) for lt in ("full_attention", "sliding_attention")}
-    ckpt_set = set(SHEAF_CKPT_LAYERS)
+    active_sheaf_ckpts = list(SHEAF_CKPT_LAYERS_DENSE) if (getattr(args, "sheaf_ckpts", "default") == "dense" and all(c in teacher_ckpts for c in SHEAF_CKPT_LAYERS_DENSE)) else list(SHEAF_CKPT_LAYERS)
+    ckpt_set = set(active_sheaf_ckpts)
+    thermo_tracker = ThermodynamicLearningTracker(ema_beta=0.9, damping=1e-4)
+    fisher_precond = FisherNaturalPreconditioner(ema_beta=0.9, damping=1e-3, max_fisher_step=0.35) if getattr(args, "use_fisher_ng", False) else None
 
     # Group indices by on-policy flag so every micro-batch has clean uniform is_student_onpolicy!
     stu_idx = [i for i, f in enumerate(is_stu_mask) if f]
@@ -924,13 +931,13 @@ async def run_experiment(args: argparse.Namespace) -> dict:
             acc_gt[gname].zero_()
             acc_gs[gname].zero_()
         acc_n = 0
-        acc_lt = acc_ls = acc_lm = acc_t1 = 0.0
+        acc_lt = acc_ls = acc_lm = acc_t1 = acc_ent_s = acc_ent_t = acc_dir = acc_hol = 0.0
         ep_lt = ep_ls = ep_lm = ep_t1 = ep_conf = 0.0
 
         for bi, (b_idx, is_onpol) in enumerate(tqdm(batches, desc=f"{args.run_name} ep {ep+1}/{args.epochs}", leave=False)):
             x_e = h_tr_emb[b_idx].to(device=device, dtype=dtype).requires_grad_(True)
             h_f, stu_ckpts = _forward_layers_with_ckpts(qoft_layers, x_e, rope_tr, ckpt_set, use_grad_ckpt=use_gckpt)
-            ref_ckpts = [teacher_ckpts[c][b_idx].to(device=device, dtype=dtype) for c in SHEAF_CKPT_LAYERS]
+            ref_ckpts = [teacher_ckpts[c][b_idx].to(device=device, dtype=dtype) for c in active_sheaf_ckpts]
 
             loss_task, loss_sheaf, m = compute_opd_sheaf_cagrad_losses(
                 h_f,
@@ -945,10 +952,23 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                 lambda_cos=float(args.lambda_cos),
                 lambda_margin=float(args.lambda_margin),
                 margin_tau=float(args.margin_tau),
+                use_dirichlet_sheaf=bool(getattr(args, "use_dirichlet_sheaf", True)),
             )
             if args.train_alpha and args.lambda_alpha_reg > 0.0:
                 reg = sum((p * p).mean() for p in alpha_params) / max(len(alpha_params), 1)
                 loss_task = loss_task + float(args.lambda_alpha_reg) * reg
+            if args.train_alpha and getattr(args, "lambda_mhe", 0.0) > 0.0:
+                mhe_terms = []
+                for ql in qoft_layers[::4]:
+                    for mod in ql.base.modules():
+                        if isinstance(mod, BalancedTernary2TritLinear) and hasattr(mod, "delta_log_alpha"):
+                            w_cur = mod.dequantize(torch.float32)
+                            w_ref = (mod._n_val_i8.float() * mod._alpha0_T.T.unsqueeze(-1)).reshape(mod.out_features, mod.in_features)
+                            ml, _ = compute_hyperspherical_energy_loss(w_cur, w_ref, s=2.0, half_space=True, max_neurons=64)
+                            mhe_terms.append(ml)
+                            break
+                if mhe_terms:
+                    loss_task = loss_task + float(args.lambda_mhe) * (sum(mhe_terms) / len(mhe_terms))
 
             if not (torch.isfinite(loss_task) and torch.isfinite(loss_sheaf)):
                 print(f"[WARN] Non-finite loss at ep={ep+1} bi={bi}: task={loss_task.item()} sheaf={loss_sheaf.item()}", flush=True)
@@ -973,6 +993,10 @@ async def run_experiment(args: argparse.Namespace) -> dict:
             acc_ls += m["loss_sheaf"]
             acc_lm += m["margin_loss"]
             acc_t1 += m["top1_agree"]
+            acc_ent_s += m["entropy_student"]
+            acc_ent_t += m["entropy_teacher"]
+            acc_dir += m["sheaf_dirichlet"]
+            acc_hol += m["sheaf_holonomy_o3"]
             ep_lt += m["loss_task"]
             ep_ls += m["loss_sheaf"]
             ep_lm += m["margin_loss"]
@@ -981,6 +1005,8 @@ async def run_experiment(args: argparse.Namespace) -> dict:
             if acc_n >= args.grad_accum or (bi + 1 == len(batches)):
                 opt.zero_grad(set_to_none=True)
                 step_conf = 0.0
+                flat_gt_all = torch.cat([acc_gt[gname] / acc_n for gname, _ in cagrad_groups], dim=0)
+                thermo_tracker.begin_step(trainable_params, grad_free_energy=flat_gt_all)
                 for gname, plist in cagrad_groups:
                     gt_m = acc_gt[gname] / acc_n
                     gs_m = acc_gs[gname] / acc_n
@@ -993,9 +1019,18 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                     acc_gt[gname].zero_()
                     acc_gs[gname].zero_()
 
+                if fisher_precond is not None:
+                    fisher_precond.precondition_grads(trainable_params, lr=float(opt.param_groups[0]["lr"]))
                 torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
                 opt.step()
                 sched.step()
+                trec = thermo_tracker.end_step(
+                    trainable_params,
+                    grad_free_energy=flat_gt_all,
+                    free_energy_before=float(acc_lt / acc_n),
+                    student_entropy=float(acc_ent_s / acc_n),
+                    teacher_entropy=float(acc_ent_t / acc_n),
+                )
                 opt_step += 1
                 ep_conf += step_conf / max(len(cagrad_groups), 1)
                 if opt_step % 4 == 0 or (bi + 1 == len(batches)):
@@ -1007,12 +1042,18 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                         "train_loss_sheaf": float(acc_ls / acc_n),
                         "train_margin_loss": float(acc_lm / acc_n),
                         "train_top1": float(acc_t1 / acc_n),
+                        "thermo_eta": float(trec["thermo_efficiency_eta"]),
+                        "geodesic_eff": float(trec["geodesic_efficiency"]),
+                        "entropy_ratio": float(trec["entropy_ratio_s_over_t"]),
+                        "sheaf_dirichlet": float(acc_dir / acc_n),
+                        "sheaf_holonomy_o3": float(acc_hol / acc_n),
+                        "direction_ok": float(trec["direction_ok"]),
                         "val_kl": float("nan"),
                         "val_ppl": float("nan"),
                         "val_top1": float("nan"),
                         "max_ortho_err": float(max(f.ortho_error() for f in all_frames)),
                     }])
-                acc_lt = acc_ls = acc_lm = acc_t1 = 0.0
+                acc_lt = acc_ls = acc_lm = acc_t1 = acc_ent_s = acc_ent_t = acc_dir = acc_hol = 0.0
                 acc_n = 0
 
         ve = _eval_val()
@@ -1194,6 +1235,10 @@ def main() -> int:
     ap.add_argument("--margin_tau", type=float, default=2.0)
     ap.add_argument("--rev_kl_weight", type=float, default=0.5)
     ap.add_argument("--lambda_alpha_reg", type=float, default=0.05)
+    ap.add_argument("--lambda_mhe", type=float, default=0.10, help="Half-Space MHE guard weight when --train_alpha is enabled (Liu 2018)")
+    ap.add_argument("--use_fisher_ng", action="store_true", help="Enable Amari Fisher Natural Gradient preconditioner with trust region")
+    ap.add_argument("--use_dirichlet_sheaf", action="store_true", default=True, help="Enable Bodnar 2022 Normalized Orthogonal Sheaf Dirichlet loss")
+    ap.add_argument("--sheaf_ckpts", type=str, default="default", choices=["default", "dense"])
     ap.add_argument("--epochs", type=int, default=4)
     ap.add_argument("--batch_size", type=int, default=4)
     ap.add_argument("--grad_accum", type=int, default=2)
