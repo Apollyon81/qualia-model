@@ -6,7 +6,7 @@ Implements concrete, failure-paid Harness Engineering checks (Anthropic / OpenAI
   G3. Clean workspace wall (forbids leftover _tmp_*.py or *.preview.png artifacts).
   G4. Model integrity wall (prevents overwriting ~826 MB base checkpoint with ~0.9 MB adapter).
   G5. Code invariants wall (C1 Tikhonov polar, C2 C^inf Tequila, C4 no Hard-STE default, C6 Lie momentum).
-  G6. Real end-to-end verification suites v6 (12/12) + v7 (6/6) + v8 (5/5) + v9 (5/5) + v10 (5/5) = 33/33 PASS with loud exit codes.
+  G6. Real end-to-end verification suites v6 (12/12) + v7 (6/6) + v8 (5/5) + v9 (5/5) + v10 (5/5) + v11 (7/7) = 40/40 PASS with loud exit codes.
   G7. Structured run trace appended to trainer/results/harness_trace.jsonl.
 
 Usage:
@@ -126,9 +126,11 @@ def check_code_invariants(src_dir: Path) -> tuple[bool, str]:
         "def compute_hyperspherical_energy_loss",
         "def build_normalized_sheaf_laplacian",
         "def compute_orthogonal_sheaf_dirichlet_loss",
+        "def irrational_slope_phase_quantize",
+        "class UnitaryPhaseLayerSO2",
     ):
         if sym_v9 not in v5:
-            failures.append(f"v9/v10: voltron_v5_geometric.py missing {sym_v9}")
+            failures.append(f"v9/v10/v11: voltron_v5_geometric.py missing {sym_v9}")
     for sym in (
         "class DissipativeOscillatorIMEX",
         "class HybridTernaryPhaseSynapse",
@@ -146,13 +148,18 @@ def check_code_invariants(src_dir: Path) -> tuple[bool, str]:
         "def verify_halfspace_mhe_antiparallel_and_alpha_recovery",
         "def verify_bodnar_normalized_sheaf_laplacian_def2",
         "def verify_six_pillar_non_breaking_contract",
+        "def verify_pat_vs_insilico_and_irrational_slm",
+        "def verify_psi_balanced_and_spatiotemporal_readout",
+        "def verify_vector_oam_gauge_invariance_and_multivortex",
+        "def verify_z2_topological_to_continuous_holonomy_transition",
+        "def verify_v11_six_pillar_non_breaking_and_naive_intensity_failure",
     ):
         if sym not in cph:
             failures.append(f"Missing formal symbol in categorical_phase_hybrid.py: {sym}")
 
     if failures:
         return False, "; ".join(failures)
-    return True, "All C1-C6 + formal v6/v7/v8/v9/v10 symbols verified"
+    return True, "All C1-C6 + formal v6/v7/v8/v9/v10/v11 symbols verified"
 
 
 def check_validation_suites(trainer_root: Path) -> tuple[bool, str]:
@@ -161,8 +168,9 @@ def check_validation_suites(trainer_root: Path) -> tuple[bool, str]:
     v8 = trainer_root / "scripts" / "validate_v8_peft_cagrad_margin.py"
     v9 = trainer_root / "scripts" / "validate_v9_pillar_bridges.py"
     v10 = trainer_root / "scripts" / "validate_v10_source_audit_nonbreaking.py"
+    v11 = trainer_root / "scripts" / "validate_v11_phase_holonomy_pat.py"
     results: list[str] = []
-    for label, script in (("v6", v6), ("v7", v7), ("v8", v8), ("v9", v9), ("v10", v10)):
+    for label, script in (("v6", v6), ("v7", v7), ("v8", v8), ("v9", v9), ("v10", v10), ("v11", v11)):
         t0 = time.perf_counter()
         proc = subprocess.run(
             [sys.executable, str(script)],
@@ -236,7 +244,7 @@ def main() -> int:
         ("G5_code_invariants", check_code_invariants(TRAINER_ROOT / "src")),
     ]
     if not args.fast:
-        gates.append(("G6_suites_v6_v7_v8_v9_v10", check_validation_suites(TRAINER_ROOT)))
+        gates.append(("G6_suites_v6_v7_v8_v9_v10_v11", check_validation_suites(TRAINER_ROOT)))
 
     all_ok = all(ok for _, (ok, _) in gates)
     elapsed_s = round(time.perf_counter() - t0, 2)

@@ -1,0 +1,120 @@
+{
+  "all_pass": true,
+  "records": [
+    {
+      "test_id": "T34",
+      "pillar": "P3<->P2<->P5: PAT (2104.13386) + Irrational-Slope SLM (2211.10311) on SO(2)^k (2212.09975)",
+      "metric_name": "physical_mse_insilico_vs_pat",
+      "before_val": 0.24004,
+      "after_val": 0.00043,
+      "passed": true,
+      "summary": "Irrational-slope 4-bit SLM err 0.1065->0.00255 (41.8x gain); PAT cuts hardware MSE 0.2400->0.0004 (-99.8%, ortho=1.6e-07)"
+    },
+    {
+      "test_id": "T35",
+      "pillar": "P3 I/O Readout: 4-Step PSI (2506.10602), Balanced (2212.09975) & Spatiotemporal H1 (2608.26445v1)",
+      "metric_name": "max_phase_readout_err_rad",
+      "before_val": 0.5,
+      "after_val": 4.441e-16,
+      "passed": true,
+      "summary": "4-step PSI err=4.4e-16 (gamma=0.71); Balanced err=0.0e+00 vs naive |x|^2 sign acc=0.50; Spatiotemporal H1 phase rec err=2.2e-16"
+    },
+    {
+      "test_id": "T36",
+      "pillar": "P3 OAM: Gauge-Invariant Vector Vortex (2610.40523v1), 7D Basis (2508.12973v1) & Multi-Vortex (2402.08167v1)",
+      "metric_name": "vector_oam_formula_err",
+      "before_val": 1.2,
+      "after_val": 0.00345,
+      "passed": true,
+      "summary": "Vector vortex l=0, w=2, sigma=0.6 => L_z^inv=1.1966 vs formula 1.2000 (scalar misses 1.20); 7D OAM basis ortho_err=0.0000; multi-vortex non-additivity=1.000"
+    },
+    {
+      "test_id": "T37",
+      "pillar": "P2/P3/P5/P6 Transition: Z_2 (SO(3)) -> Flat F=0 -> Continuous SU(2) Holonomy QGL (2605.28754v1, 2306.16667)",
+      "metric_name": "optimal_holonomic_gate_fidelity",
+      "before_val": 0.6704,
+      "after_val": 0.999999,
+      "passed": true,
+      "summary": "Z2 SU(2) loop err=4.6e-15; higher-dim flat F=0 holonomy err=4.8e-15; QGL ||log U||_HS=0.5132 <= flux=0.7655; diff-opt SU(2) gate fidelity=0.999999"
+    },
+    {
+      "test_id": "T38",
+      "pillar": "Unified 24L 6-Pillar Non-Breaking Proof (ALL v6-v10 + v11 PAT UnitaryPhaseLayerSO2 active)",
+      "metric_name": "max_linear_nonlinear_invariant_err",
+      "before_val": 0.0,
+      "after_val": 5.058e-07,
+      "passed": true,
+      "summary": "P1 base_delta=0; P2/P3 ortho=5.1e-07, det=0.999998, mhe_cos=3.6e-07, parity_err=0.0e+00; P4 pyth=3.6e-08, eta=0.607; P5 CAGrad>0, flips=0"
+    },
+    {
+      "test_id": "T39",
+      "pillar": "Negative Safety Proof: Blocking Naive Internal |Ux|^2 (2201.08964 / 2212.11278v3) Prevents Breakage",
+      "metric_name": "mhe_cos_drift_naive_sq_vs_unitary",
+      "before_val": 0.7234,
+      "after_val": 3.576e-07,
+      "passed": true,
+      "summary": "Naive internal |Ux|^2 causes 100% parity collapse (1.000) & MHE cos drift=0.723 vs unitary SO(2)^k (parity=0.0e+00, MHE=3.6e-07)"
+    },
+    {
+      "test_id": "T40",
+      "pillar": "Partitionable Phase Sub-Modules (2601.17742) & Champion Adapter Backward Compatibility",
+      "metric_name": "partition_norm_err",
+      "before_val": 0.0,
+      "after_val": 4.768e-07,
+      "passed": true,
+      "summary": "4-partition UnitaryPhaseLayerSO2 norm_err=4.8e-07; A100 champion adapter intact (144 tensors, 0 NaN/Inf)"
+    }
+  ],
+  "raw": {
+    "t34": {
+      "slm_direct_err": 0.10652805864810944,
+      "slm_irrational_err": 0.002547462936490774,
+      "slm_precision_gain_x": 41.81731444338728,
+      "insilico_physical_mse": 0.24004396796226501,
+      "pat_physical_mse": 0.00043296406511217356,
+      "pat_error_reduction_pct": 99.81963134971163,
+      "pat_max_ortho_err": 1.635632429497491e-07,
+      "pat_min_det": 0.9999998211860657
+    },
+    "t35": {
+      "psi_max_phase_err": 4.440892098500626e-16,
+      "psi_fringe_visibility": 0.7108470836519085,
+      "balanced_readout_err": 0.0,
+      "naive_intensity_sign_acc": 0.5,
+      "spatiotemporal_h1_err": 1.5515838457795457e-17,
+      "spatiotemporal_phase_rec_err": 2.220446049250313e-16
+    },
+    "t36": {
+      "scalar_phase_charge_l": 0.0,
+      "vector_oam_formula": 1.2,
+      "vector_oam_measured": 1.1965537927036782,
+      "vector_oam_err": 0.003446207296321724,
+      "oam_7d_basis_ortho_err": 7.99985710716254e-07,
+      "multivortex_nonadditivity_rel": 0.99999999999469
+    },
+    "t37": {
+      "z2_rigidity_max_err": 4.617490114918967e-15,
+      "flat_higher_dim_holonomy_err": 4.7738482309462595e-15,
+      "qgl_log_u_hs": 0.5131923901440266,
+      "qgl_curvature_flux_bound": 0.7655108642229443,
+      "qgl_ratio_lhs_over_rhs": 0.6703920403075645,
+      "opt_nonabelian_gate_fidelity": 0.9999993202101862
+    },
+    "t38_39": {
+      "p1_base_delta": 0.0,
+      "p2_p3_max_ortho_err": 5.057621592641226e-07,
+      "p2_p3_min_det": 0.9999979138374329,
+      "p3_phase_grad_norm": 9.150327682495117,
+      "p3_unitary_mhe_cos_drift": 3.5762786865234375e-07,
+      "p3_unitary_parity_err": 0.0,
+      "p4_pyth_ortho_err": 3.643283035208687e-08,
+      "p4_thermo_eta": 0.6073396400297569,
+      "p4_direction_ok": 1.0,
+      "p5_cagrad_dot_task": 0.00019457466260064393,
+      "p5_cagrad_dot_sheaf": 0.0007825651555322111,
+      "p5_mg_fp32_flips": 0.0,
+      "naive_sq_mhe_cos_drift": 0.7234043478965759,
+      "naive_sq_parity_collapse": 1.0
+    }
+  }
+}

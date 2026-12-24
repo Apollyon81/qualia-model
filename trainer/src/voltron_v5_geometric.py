@@ -1596,3 +1596,145 @@ def compute_orthogonal_sheaf_dirichlet_loss(
         "sheaf_dirichlet_total": float(total.detach().item()),
     }
 
+
+# ---------------------------------------------------------------------------
+# 10. Pillar 3 <-> 2 <-> 5 Bridge (v11):
+#     - Physics-Aware Training (PAT) for Quantized Phase / SLM (Wright et al., Nature 2022, arXiv:2104.13386)
+#     - Irrational-Slope Effective Bit-Depth Enhancement (Harrison et al. 2022, arXiv:2211.10311)
+#     - Partitionable Unitary Phase Layer SO(2)^k subset SO(2k) (Huang 2022 arXiv:2212.09975, Tian 2026 arXiv:2601.17742)
+# ---------------------------------------------------------------------------
+
+def irrational_slope_phase_quantize(
+    theta: torch.Tensor,
+    bits: int = 4,
+    n_subpixels: int = 16,
+    phase_bias: float = 0.0,
+) -> torch.Tensor:
+    """Quantize continuous phase theta in [-pi, pi] to a finite-bit SLM grid using an
+    irrational linear slope (golden ratio phi = (sqrt(5)-1)/2) across n_subpixels
+    (Harrison, Saule, Davis & Trallero-Herrero, arXiv:2211.10311).
+
+    For sub-bit fractional phase d in [0, 1), uniform fractional residues {u} yield
+    P(round-up) = d, increasing effective phase precision by ~n_subpixels without
+    changing hardware bit-depth.
+    """
+    levels = float(1 << int(bits))
+    step = (2.0 * math.pi) / levels
+    t_phys = theta + float(phase_bias)
+    if n_subpixels <= 1:
+        return torch.round(t_phys / step) * step
+    # Deterministic irrational linear slope along sub-aperture axis (Eq. Sec. 2 of 2211.10311)
+    phi_irrat = 0.5 * (math.sqrt(5.0) - 1.0)
+    idx = torch.arange(n_subpixels, device=theta.device, dtype=torch.float32)
+    slope_frac = torch.remainder(idx * phi_irrat, 1.0) - 0.5  # zero-mean dense uniform in [-0.5, 0.5)
+    scaled = (t_phys.unsqueeze(-1) / step) + slope_frac
+    q_sub = torch.round(scaled) * step
+    return q_sub.mean(dim=-1)
+
+
+class _PATUnitPhaseSO2Fn(torch.autograd.Function):
+    """Physics-Aware Training (PAT) custom autograd for a physical quantized-phase SO(2)^k layer
+    (Wright et al., Nature 2022, arXiv:2104.13386 Supp. Sec. 1.2):
+      - Forward:  y = f_p(x, theta) using true physical discrete phase (bits + irrational slope + bias).
+      - Backward: g_x = (df_m/dx)^T g_y, g_theta = (df_m/dtheta)^T g_y using the exact smooth
+                  differentiable SO(2)^k digital twin f_m(x, theta) (preserving exact orthogonality
+                  and avoiding blind STE / sim-to-real mismatch).
+    """
+
+    @staticmethod
+    def forward(ctx, x: torch.Tensor, theta: torch.Tensor, bits: int, n_subpixels: int, phase_bias: float):
+        with torch.no_grad():
+            th_p = irrational_slope_phase_quantize(theta.float(), bits=bits, n_subpixels=n_subpixels, phase_bias=phase_bias)
+            c_p = torch.cos(th_p).to(dtype=x.dtype)
+            s_p = torch.sin(th_p).to(dtype=x.dtype)
+            x0, x1 = x[..., 0::2], x[..., 1::2]
+            y = torch.empty_like(x)
+            y[..., 0::2] = c_p * x0 - s_p * x1
+            y[..., 1::2] = s_p * x0 + c_p * x1
+        ctx.save_for_backward(x, theta)
+        return y
+
+    @staticmethod
+    def backward(ctx, grad_out: torch.Tensor):
+        x, theta = ctx.saved_tensors
+        c_m = torch.cos(theta.float()).to(dtype=grad_out.dtype)
+        s_m = torch.sin(theta.float()).to(dtype=grad_out.dtype)
+        g0, g1 = grad_out[..., 0::2], grad_out[..., 1::2]
+        x0, x1 = x[..., 0::2], x[..., 1::2]
+
+        # Exact VJP of smooth digital twin f_m(x, theta): R(theta)^T g
+        gx = torch.empty_like(x)
+        gx[..., 0::2] = c_m * g0 + s_m * g1
+        gx[..., 1::2] = -s_m * g0 + c_m * g1
+
+        # Exact d/dtheta [c x0 - s x1, s x0 + c x1] = [-s x0 - c x1, c x0 - s x1]
+        dy0_dth = -s_m * x0 - c_m * x1
+        dy1_dth = c_m * x0 - s_m * x1
+        g_th_full = g0 * dy0_dth + g1 * dy1_dth
+        reduce_dims = tuple(range(g_th_full.ndim - 1))
+        g_theta = g_th_full.sum(dim=reduce_dims) if reduce_dims else g_th_full
+        return gx, g_theta.to(dtype=theta.dtype), None, None, None
+
+
+class UnitaryPhaseLayerSO2(nn.Module):
+    """Partitionable unitary phase modulation T = diag(exp(i theta_j)) realized isometrically
+    in real coordinates as SO(2)^k subset SO(2k) (Huang et al. 2022 arXiv:2212.09975;
+    Tian et al. 2026 arXiv:2601.17742), optionally driven by Physics-Aware Training (PAT,
+    Wright et al. 2022 arXiv:2104.13386) with finite-bit irrational-slope SLM phase quantization
+    (Harrison et al. 2022 arXiv:2211.10311).
+
+    Guarantees:
+      - Exact orthogonality R^T R = I and det(R) = +1 (zero Pillar 2 / MHE breakage).
+      - Strictly preserves balanced sign parity (x -> -x => y -> -y; zero Pillar 1 breakage).
+      - Partitionable into independent phase sub-modules (Pillar 6 block-diagonal compatibility).
+    """
+
+    def __init__(
+        self,
+        dim: int,
+        phase_bits: Optional[int] = None,
+        n_subpixels: int = 16,
+        phase_bias: float = 0.0,
+        n_partitions: int = 4,
+    ):
+        super().__init__()
+        assert dim % 2 == 0
+        self.dim = int(dim)
+        self.n_pairs = self.dim // 2
+        self.phase_bits = phase_bits
+        self.n_subpixels = int(n_subpixels)
+        self.phase_bias = float(phase_bias)
+        self.n_partitions = int(n_partitions)
+        self.theta = nn.Parameter(torch.zeros(self.n_pairs, dtype=torch.float32))
+
+    def forward(self, x: torch.Tensor, partition_idx: Optional[int] = None) -> torch.Tensor:
+        th = self.theta
+        if partition_idx is not None:
+            seg = self.n_pairs // self.n_partitions
+            mask = torch.zeros_like(th)
+            s0 = int(partition_idx) * seg
+            s1 = self.n_pairs if int(partition_idx) == self.n_partitions - 1 else (int(partition_idx) + 1) * seg
+            mask[s0:s1] = 1.0
+            th = th * mask
+        if self.phase_bits is not None:
+            return _PATUnitPhaseSO2Fn.apply(x, th, int(self.phase_bits), self.n_subpixels, self.phase_bias)
+        c = torch.cos(th).to(device=x.device, dtype=x.dtype)
+        s = torch.sin(th).to(device=x.device, dtype=x.dtype)
+        x0, x1 = x[..., 0::2], x[..., 1::2]
+        y = torch.empty_like(x)
+        y[..., 0::2] = c * x0 - s * x1
+        y[..., 1::2] = s * x0 + c * x1
+        return y
+
+    @torch.no_grad()
+    def ortho_error(self) -> float:
+        eye = torch.eye(self.dim, device=self.theta.device, dtype=torch.float32)
+        R = self.forward(eye)
+        return float(torch.linalg.norm(R.T @ R - eye).item())
+
+    @torch.no_grad()
+    def det(self) -> float:
+        eye = torch.eye(self.dim, device=self.theta.device, dtype=torch.float32)
+        return float(torch.linalg.det(self.forward(eye)).item())
+
+
