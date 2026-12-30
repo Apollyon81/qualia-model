@@ -17,6 +17,7 @@ Estado persistente fora da janela de contexto (para retomada limpa por qualquer 
   - `v9` (`T24–T28`): `ThermodynamicLearningTracker` (Ito–Dechant), `FisherNaturalPreconditioner` (Amari), Vu–Saito discreto, guarda MHE (Liu 2018), feixe Dirichlet ortogonal (Bodnar 2022).
   - `v10` (`T29–T33`): Half-Space MHE diferenciável (`-51,6%` deriva), Laplaciano Normalizado `Delta_F = D^{-1/2} L_F D^{-1/2}` (espectro `[0, 2]`), telemetria A100.
   - `v11–v11.4` (`T34–T42`): `UnitaryPhaseLayerSO2` (PAT calibrado + SLM inclinação irracional nos ramos residuais `phase_op`/`phase_ffn`), módulo de produção `trainer/src/phase_holonomy_runtime.py` (`HolonomicSU2GaugeLayer` `SU(2)^{D/4}->SO(4)^{D/4}` + QGL `||log_min U||_HS`, `OrthogonalOAMModeBank` 7D, `GaugeInvariantVectorOAMMonitor`, `PhaseInterferenceIOBridge`), integração nos dois treinadores 24L e em `infer_voltron_ternary.py`, e auditoria adversarial (`T42` corrigindo warm-start `adapt_w2` + 11 módulos, cache `_cached_R` de `ButterflyGivensFrame`, bypass FFN não-ternário, `balanced_readout` complexo, acumulação FP32 em `_PATUnitPhaseSO2Fn` BF16, `lr` por grupo no `FisherNaturalPreconditioner` e CLI de inferência M6 + adaptadores).
+- **Inferência E2E real validada na RTX 3050 4 GB (`infer_voltron_ternary.py --edge_cache`):** `M6` (`826 MB`, `H_2048` + `H_512` em `w2` via `load_sota_2trit_layers`) + campeão (`2,24 MB`, `144/144` tensores) + `voltron_11_edge_tensors_bf16.pt` (`1,05 GB`, sem `model.safetensors` de `3,98 GB`) + `Margin-Gated FP32 lm_head` rodou em **`1.354,7 MB` VRAM** (`12,15 s` load, `4,71 tok/s`) acertando `math_2_linear` (`x = 18`, 2/2 prompts verificáveis).
 - **Harness mecânico (`trainer/scripts/harness_gate.py`):** 6/6 gates aprovados (`42/42` testes `v6..v11`, `UTF-8` estrito, higiene `README.md`, parede de modelo `M6`, `--self-test` 4/4) com trace JSONL.
 
 ## Em andamento (`current`)
@@ -38,5 +39,4 @@ Estado persistente fora da janela de contexto (para retomada limpa por qualquer 
 ## Próximos passos verificáveis (`blocked` / `next`)
 
 1. **Cruzar `>= 22/24` estrito em treino 24L na A100 com a pilha `v9–v11.4`:** rodar `run_a100_v8_integral_24l.py` (com `--use_unitary_phase --phase_bits 4 --use_holonomic_su2 --use_fisher_ng`) ou destilação de professor mais forte / RLVR com verificadores externos (sem contaminar o benchmark de 24 tarefas).
-2. **Benchmark de inferência real local (`RTX 3050 4 GB` / `CPU`) com `infer_voltron_ternary.py`:** validar o campeão `2,24 MB` + `Margin-Gated FP32` em geração real.
-3. **Kernel nativo `BT2_0 + FWHT` no `llama.cpp` (BitNet.cpp `arXiv:2502.11880v1` / T-MAC) e síntese RTL ponto fixo:** benchmark C++/AVX2/CUDA e FPGA física.
+2. **Kernel nativo `BT2_0 + FWHT` no `llama.cpp` (BitNet.cpp `arXiv:2502.11880v1` / T-MAC) e síntese RTL ponto fixo:** benchmark C++/AVX2/CUDA e FPGA física.

@@ -30,7 +30,7 @@ if str(ROOT) not in sys.path:
 import torch
 import torch.nn.functional as F
 
-from src.balanced_ternary_2trit import BalancedTernary2TritLinear
+from scripts.run_voltron_geometric_qat import load_sota_2trit_layers
 from src.voltron_eval_engine import HybridResidentRunner
 from src.voltron_model import (
     VOLTRON_SNAP_DEFAULT,
@@ -159,37 +159,15 @@ class MarginGatedResidentRunner(HybridResidentRunner):
 def load_packed_balanced_voltron(
     ckpt_path: str,
     cfg: Lfm3MinimalConfig,
-    sf_path: str,
+    sf_path: Optional[str],
     device: torch.device,
     adapter_path: Optional[str] = None,
     margin_tau: float = 0.25,
     dtype: torch.dtype = torch.bfloat16,
+    edge_cache_path: Optional[str] = None,
 ) -> tuple[MarginGatedResidentRunner, dict]:
-    blob = torch.load(ckpt_path, map_location="cpu", weights_only=False)
-    sd_all = blob["state_dict"]
-    default_hblk = int(blob.get("hadamard_block", 2048))
-    layers: list[Lfm3Layer] = []
-    for lidx in range(cfg.num_hidden_layers):
-        layer = Lfm3Layer(cfg, lidx).to(dtype)
-        lsd = sd_all[f"layers.{lidx}"]
-        for pname, _ in layer.linear_submodules():
-            prefix = pname + "."
-            q1_p = lsd[prefix + "q1_packed_T"]
-            alpha_p = lsd[prefix + "alpha_T"]
-            in_dim = q1_p.shape[0] * 4
-            out_dim = q1_p.shape[1]
-            n_groups = alpha_p.shape[0]
-            group_size = in_dim // n_groups
-            hblk = int(lsd.get(prefix + "hadamard_block", default_hblk))
-            if hblk > in_dim:
-                hblk = in_dim
-            dummy_q = torch.zeros(out_dim, in_dim, dtype=torch.int8)
-            dummy_a = torch.ones(out_dim, n_groups, dtype=torch.float32)
-            bt = BalancedTernary2TritLinear(dummy_q, dummy_q, dummy_a, group_size=group_size, hadamard_block=hblk)
-            layer.set_submodule_by_name(pname, bt)
-        layer.load_state_dict(lsd, strict=True)
-        layers.append(layer)
-
+    layers, stats = load_sota_2trit_layers(ckpt_path, cfg, dtype=dtype)
+    default_hblk = int(stats.get("hadamard_block", 2048))
     wrapped_layers, adapter_info = wrap_layers_with_adapter(layers, adapter_path, device=device)
     runner = MarginGatedResidentRunner(
         cfg=cfg,
@@ -200,6 +178,7 @@ def load_packed_balanced_voltron(
         device=device,
         dtype=dtype,
         margin_tau=margin_tau,
+        edge_cache_path=edge_cache_path,
     )
     return runner, {"hadamard_block": default_hblk, **adapter_info}
 
@@ -271,6 +250,31 @@ def run_inference_dry_run() -> dict:
             },
         )
         wrapped, info = wrap_layers_with_adapter([Lfm3Layer(cfg, i).float() for i in range(2)], ad_path, device=torch.device("cpu"))
+        # Exercise real MarginGatedResidentRunner --edge_cache path WITHOUT model.safetensors!
+        edge_pt = str(Path(td) / "tiny_edge_tensors.pt")
+        torch.save(
+            {
+                "model.embed_tokens.weight": torch.randn(cfg.vocab_size, cfg.hidden_size, dtype=torch.bfloat16),
+                "model.embedding_norm.weight": torch.ones(cfg.hidden_size, dtype=torch.bfloat16),
+                "lm_head.weight": torch.randn(cfg.vocab_size, cfg.hidden_size, dtype=torch.bfloat16),
+            },
+            edge_pt,
+        )
+        runner = MarginGatedResidentRunner(
+            cfg=cfg,
+            sf_path=None,
+            layers=wrapped,
+            gpu_layer_count=0,
+            lm_head_on_gpu=False,
+            device=torch.device("cpu"),
+            dtype=torch.float32,
+            margin_tau=0.25,
+            edge_cache_path=edge_pt,
+        )
+        gen_ids, n_tok = runner.generate_greedy(torch.tensor([[1, 2, 3]], dtype=torch.long), max_new_tokens=3)
+        runner_tight = runner.tight_steps
+        runner_total = runner.total_steps
+        runner.cleanup()
         x = torch.randn(1, 4, cfg.hidden_size)
         pos = torch.arange(4).unsqueeze(0)
         rope = {lt: compute_rope_cos_sin(cfg, lt, pos, torch.device("cpu"), torch.float32) for lt in ("full_attention", "sliding_attention")}
@@ -290,8 +294,17 @@ def run_inference_dry_run() -> dict:
         champ_ok = champ_tensors == 144 and bool(cblob.get("adapt_w2", False))
 
     return {
-        "dry_run_ok": bool(info["adapter_loaded"] and info["tensors_loaded"] == 20 and torch.isfinite(logits).all()),
+        "dry_run_ok": bool(
+            info["adapter_loaded"]
+            and info["tensors_loaded"] == 20
+            and n_tok == 3
+            and len(gen_ids) == 3
+            and runner_total == 3
+            and torch.isfinite(logits).all()
+        ),
         "tensors_loaded": int(info["tensors_loaded"]),
+        "edge_cache_gen_tokens": int(n_tok),
+        "edge_cache_tight_steps": int(runner_tight),
         "adapt_w2": bool(info["adapt_w2"]),
         "use_unitary_phase": bool(info["use_unitary_phase"]),
         "use_holonomic_su2": bool(info["use_holonomic_su2"]),
@@ -327,17 +340,30 @@ def main():
     dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
     cfg = Lfm3MinimalConfig.from_json(os.path.join(VOLTRON_SNAP_DEFAULT, "config.json"))
     sf_path = os.path.join(VOLTRON_SNAP_DEFAULT, "model.safetensors")
-    if not os.path.exists(sf_path):
+    edge_candidates = [args.edge_cache] if args.edge_cache else [
+        str(ROOT / "v5_cache" / "voltron_11_edge_tensors_bf16.pt"),
+        str(REPO / "model" / "voltron_11_edge_tensors_bf16.pt"),
+    ]
+    edge_path = next((p for p in edge_candidates if p and os.path.exists(p)), None)
+    if not edge_path and not os.path.exists(sf_path):
         raise FileNotFoundError(
-            f"Missing BF16 edge weights ({sf_path}). Download Akahsizrr/voltron-1.1-mini safetensors "
-            "or run with --dry_run to validate M6 wrapper + champion adapter without 4 GB safetensors."
+            f"Missing BF16 edge weights: neither --edge_cache ({edge_candidates[0]}) nor {sf_path} exists. "
+            "Provide --edge_cache voltron_11_edge_tensors_bf16.pt, download Akahsizrr/voltron-1.1-mini model.safetensors, "
+            "or run with --dry_run."
         )
     tok = AutoTokenizer.from_pretrained(VOLTRON_SNAP_DEFAULT)
 
     t0 = time.perf_counter()
     adapter_arg = None if args.no_adapter else args.adapter
     runner, info = load_packed_balanced_voltron(
-        args.m6_ckpt, cfg, sf_path, device, adapter_path=adapter_arg, margin_tau=args.margin_tau, dtype=dtype
+        args.m6_ckpt,
+        cfg,
+        sf_path if os.path.exists(sf_path) else None,
+        device,
+        adapter_path=adapter_arg,
+        margin_tau=args.margin_tau,
+        dtype=dtype,
+        edge_cache_path=edge_path,
     )
     vram_s = f", VRAM: {torch.cuda.memory_allocated()/1e6:.0f} MB" if device.type == "cuda" else ""
     print(f"Loaded Voltron M6 (H_{info['hadamard_block']}, adapter={info.get('tensors_loaded', 0)} tensors, margin_tau={args.margin_tau}) in {time.perf_counter()-t0:.2f}s{vram_s}")

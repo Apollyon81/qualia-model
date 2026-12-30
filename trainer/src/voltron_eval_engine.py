@@ -146,12 +146,13 @@ class HybridResidentRunner:
     def __init__(
         self,
         cfg: Lfm3MinimalConfig,
-        sf_path: str,
+        sf_path: Optional[str],
         layers: list[Lfm3Layer],
         gpu_layer_count: int,
         lm_head_on_gpu: bool,
         device: torch.device,
         dtype: torch.dtype = torch.bfloat16,
+        edge_cache_path: Optional[str] = None,
     ):
         self.cfg = cfg
         self.device = device
@@ -168,16 +169,32 @@ class HybridResidentRunner:
             else:
                 self.layers.append(lyr.to("cpu"))
 
-        with NoMmapSafetensorsReader(sf_path) as sf:
-            self.embed_w = sf.get_tensor("model.embed_tokens.weight").to(dtype=dtype)  # CPU
-            self.norm = RMSNorm(cfg.hidden_size, eps=cfg.norm_eps)
-            head_dev = device if lm_head_on_gpu else torch.device("cpu")
+        head_dev = device if lm_head_on_gpu else torch.device("cpu")
+        self.norm = RMSNorm(cfg.hidden_size, eps=cfg.norm_eps)
+        if edge_cache_path and os.path.exists(edge_cache_path):
+            edges = torch.load(edge_cache_path, map_location="cpu", weights_only=True)
+            self.embed_w = edges["model.embed_tokens.weight"].to(dtype=dtype)
             self.norm.weight = nn.Parameter(
-                sf.get_tensor("model.embedding_norm.weight").to(device=head_dev, dtype=dtype),
+                edges["model.embedding_norm.weight"].to(device=head_dev, dtype=dtype),
                 requires_grad=False,
             )
-            self.lm_head_w = sf.get_tensor("lm_head.weight").to(device=head_dev, dtype=dtype)
-            self.head_dev = head_dev
+            lm_t = edges.get("lm_head.weight", edges["model.embed_tokens.weight"])
+            self.lm_head_w = lm_t.to(device=head_dev, dtype=dtype)
+            del edges
+        elif sf_path and os.path.exists(sf_path):
+            with NoMmapSafetensorsReader(sf_path) as sf:
+                self.embed_w = sf.get_tensor("model.embed_tokens.weight").to(dtype=dtype)  # CPU
+                self.norm.weight = nn.Parameter(
+                    sf.get_tensor("model.embedding_norm.weight").to(device=head_dev, dtype=dtype),
+                    requires_grad=False,
+                )
+                lm_key = "lm_head.weight" if "lm_head.weight" in sf.header else "model.embed_tokens.weight"
+                self.lm_head_w = sf.get_tensor(lm_key).to(device=head_dev, dtype=dtype)
+        else:
+            raise FileNotFoundError(
+                f"Neither edge_cache_path ({edge_cache_path}) nor sf_path ({sf_path}) exists."
+            )
+        self.head_dev = head_dev
 
     @torch.no_grad()
     def _forward_step(self, input_ids: torch.Tensor, caches: list[dict], past_len: int) -> torch.Tensor:
