@@ -294,13 +294,8 @@ class ButterflyGivensFrame(nn.Module):
     def clear_inference_cache(self) -> None:
         self._cached_R = None
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def _apply_stages(self, x: torch.Tensor) -> torch.Tensor:
         orig_shape = x.shape
-        if (not self.training) and (self._cached_R is not None):
-            xb = x.reshape(-1, self.n_blocks, self.block_size)
-            R_cast = self._cached_R if (self._cached_R.device == x.device and self._cached_R.dtype == x.dtype) else self._cached_R.to(device=x.device, dtype=x.dtype)
-            out = torch.bmm(xb.transpose(0, 1), R_cast).transpose(0, 1)
-            return out.reshape(orig_shape)
         y = x.reshape(-1, self.n_blocks, self.block_size)
         T_flat = y.shape[0]
         for s in range(self.n_stages):
@@ -310,7 +305,7 @@ class ButterflyGivensFrame(nn.Module):
             yg = y.reshape(T_flat, self.n_blocks, n_groups, 2, stride)
             a = yg[:, :, :, 0, :]
             b = yg[:, :, :, 1, :]
-            th = self.thetas[s].reshape(1, self.n_blocks, n_groups, stride).to(dtype=x.dtype)
+            th = self.thetas[s].reshape(1, self.n_blocks, n_groups, stride).to(device=x.device, dtype=x.dtype)
             c = torch.cos(th)
             sn = torch.sin(th)
             a_new = c * a - sn * b
@@ -318,14 +313,25 @@ class ButterflyGivensFrame(nn.Module):
             y = torch.stack([a_new, b_new], dim=3).reshape(T_flat, self.n_blocks, self.block_size)
         return y.reshape(orig_shape)
 
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        orig_shape = x.shape
+        if (not self.training) and (self._cached_R is not None):
+            xb = x.reshape(-1, self.n_blocks, self.block_size)
+            R_cast = self._cached_R if (self._cached_R.device == x.device and self._cached_R.dtype == x.dtype) else self._cached_R.to(device=x.device, dtype=x.dtype)
+            out = torch.bmm(xb.transpose(0, 1), R_cast).transpose(0, 1)
+            return out.reshape(orig_shape)
+        return self._apply_stages(x)
+
     @torch.no_grad()
     def materialize_R(self) -> torch.Tensor:
-        """Materialize exact [n_blocks, b, b] orthogonal matrices for verification."""
+        """Materialize exact [n_blocks, b, b] FP32 orthogonal matrices directly from self.thetas
+        (bypassing any low-precision _cached_R inference buffer).
+        """
         dev = self.thetas.device
         eye = torch.eye(self.block_size, device=dev, dtype=torch.float32)
         # Apply to standard basis vectors per block: input [b, n_blocks, b]
         basis = eye.unsqueeze(1).expand(self.block_size, self.n_blocks, self.block_size).reshape(self.block_size, self.dim)
-        out = self.forward(basis).reshape(self.block_size, self.n_blocks, self.block_size)
+        out = self._apply_stages(basis).reshape(self.block_size, self.n_blocks, self.block_size)
         return out.transpose(0, 1).contiguous()  # [n_blocks, b, b]
 
     @torch.no_grad()
@@ -633,15 +639,23 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
                 h1 = _ternary_linear_no_hadamard(w1, zf)
                 h3 = _ternary_linear_no_hadamard(w3, zf)
         else:
-            zf = self.frame_ffn(x_ffn) if self.frame_ffn is not None else x_ffn
-            h1 = w1(zf)
-            h3 = w3(zf)
+            if self.separate_w1_w3:
+                z1 = self.frame_w1(x_ffn) if self.frame_w1 is not None else x_ffn
+                z3 = self.frame_w3(x_ffn) if self.frame_w3 is not None else x_ffn
+                h1 = w1(z1)
+                h3 = w3(z3)
+            else:
+                zf = self.frame_ffn(x_ffn) if self.frame_ffn is not None else x_ffn
+                h1 = w1(zf)
+                h3 = w3(zf)
 
         mid = F.silu(h1) * h3
         if self.frame_w2 is not None and isinstance(w2, BalancedTernary2TritLinear) and w2.hadamard_block > 0:
             zm = apply_block_hadamard(mid, w2.hadamard_block)
             zm = self.frame_w2(zm)
             return _ternary_linear_no_hadamard(w2, zm)
+        if self.frame_w2 is not None:
+            mid = self.frame_w2(mid)
         return w2(mid)
 
     def forward(
@@ -1727,8 +1741,8 @@ class _PATUnitPhaseSO2Fn(torch.autograd.Function):
                 phase_nonlin=phase_nonlin,
                 phase_noise_std=phase_noise_std,
             )
-            c_p = torch.cos(th_p).to(dtype=x.dtype)
-            s_p = torch.sin(th_p).to(dtype=x.dtype)
+            c_p = torch.cos(th_p).to(device=x.device, dtype=x.dtype)
+            s_p = torch.sin(th_p).to(device=x.device, dtype=x.dtype)
             x0, x1 = x[..., 0::2], x[..., 1::2]
             y = torch.empty_like(x)
             y[..., 0::2] = c_p * x0 - s_p * x1
@@ -1743,24 +1757,27 @@ class _PATUnitPhaseSO2Fn(torch.autograd.Function):
         x, theta = ctx.saved_tensors
         th_f = theta.float()
         th_m = th_f + ctx.model_bias + ctx.model_nonlin * torch.sin(th_f)
-        dthm_dth = 1.0 + ctx.model_nonlin * torch.cos(th_f)
-        c_m = torch.cos(th_m).to(dtype=grad_out.dtype)
-        s_m = torch.sin(th_m).to(dtype=grad_out.dtype)
+        dthm_dth = (1.0 + ctx.model_nonlin * torch.cos(th_f)).to(device=grad_out.device, dtype=torch.float32)
+        c_m32 = torch.cos(th_m).to(device=grad_out.device, dtype=torch.float32)
+        s_m32 = torch.sin(th_m).to(device=grad_out.device, dtype=torch.float32)
+        c_m = c_m32.to(dtype=grad_out.dtype)
+        s_m = s_m32.to(dtype=grad_out.dtype)
         g0, g1 = grad_out[..., 0::2], grad_out[..., 1::2]
-        x0, x1 = x[..., 0::2], x[..., 1::2]
 
         # Exact VJP of smooth digital twin f_m(x, theta): R(th_m)^T g
         gx = torch.empty_like(x)
         gx[..., 0::2] = c_m * g0 + s_m * g1
         gx[..., 1::2] = -s_m * g0 + c_m * g1
 
-        # Exact d/dtheta via chain rule through digital twin th_m(theta)
-        dy0_dth = -s_m * x0 - c_m * x1
-        dy1_dth = c_m * x0 - s_m * x1
-        g_th_full = (g0 * dy0_dth + g1 * dy1_dth) * dthm_dth.to(dtype=grad_out.dtype)
+        # Exact d/dtheta accumulated strictly in float32 to prevent BF16 underflow over large B*T
+        x0_32, x1_32 = x[..., 0::2].float(), x[..., 1::2].float()
+        g0_32, g1_32 = g0.float(), g1.float()
+        dy0_dth = -s_m32 * x0_32 - c_m32 * x1_32
+        dy1_dth = c_m32 * x0_32 - s_m32 * x1_32
+        g_th_full = (g0_32 * dy0_dth + g1_32 * dy1_dth) * dthm_dth
         reduce_dims = tuple(range(g_th_full.ndim - 1))
         g_theta = g_th_full.sum(dim=reduce_dims) if reduce_dims else g_th_full
-        return gx, g_theta.to(dtype=theta.dtype), None, None, None, None, None, None, None
+        return gx, g_theta.to(device=theta.device, dtype=theta.dtype), None, None, None, None, None, None, None
 
 
 class UnitaryPhaseLayerSO2(nn.Module):

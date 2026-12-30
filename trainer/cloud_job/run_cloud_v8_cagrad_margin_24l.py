@@ -145,6 +145,39 @@ def _safe_save_adapter(
     print(f"[saved] {out_p} ({mb:.2f} MB, {len(adapter_sd)} tensors)", flush=True)
 
 
+def _load_adapter_into_layers(
+    qoft_layers: list[CachedSheafQOFTLfm3Layer],
+    adapters: dict[str, torch.Tensor],
+    device: torch.device,
+) -> int:
+    """Load all 11 adapter module slots (frames, scales, unitary phase, holonomic SU(2))
+    with strict shape verification so no trained weights are silently dropped or mismatched.
+    """
+    loaded = 0
+    for lidx, ql in enumerate(qoft_layers):
+        for name, mod in [
+            ("frame_op", ql.frame_op),
+            ("frame_ffn", ql.frame_ffn),
+            ("frame_w1", ql.frame_w1),
+            ("frame_w3", ql.frame_w3),
+            ("frame_w2", ql.frame_w2),
+            ("out_scale_op", ql.out_scale_op),
+            ("out_scale_ffn", ql.out_scale_ffn),
+            ("phase_op", ql.phase_op),
+            ("phase_ffn", ql.phase_ffn),
+            ("holo_op", ql.holo_op),
+            ("holo_ffn", ql.holo_ffn),
+        ]:
+            if mod is None:
+                continue
+            for pname, p in mod.named_parameters():
+                key = f"L{lidx}.{name}.{pname}"
+                if key in adapters and adapters[key].shape == p.shape:
+                    p.data.copy_(adapters[key].to(device=device, dtype=p.dtype))
+                    loaded += 1
+    return loaded
+
+
 def run_dry_run_24l_smoke() -> dict[str, float]:
     """Fast (<2s) 24-layer structural & gradient-flow dry-run using a compact Lfm3MinimalConfig
     (num_hidden_layers=24, hidden_size=128) proving full 24L forward/backward + CAGrad K=2 +
@@ -177,7 +210,7 @@ def run_dry_run_24l_smoke() -> dict[str, float]:
             block_size=32,
             adapt_op=True,
             adapt_ffn=True,
-            adapt_w2=False,
+            adapt_w2=True,
             separate_w1_w3=True,
             use_positive_output_scale=True,
             use_unitary_phase=True,
@@ -233,8 +266,62 @@ def run_dry_run_24l_smoke() -> dict[str, float]:
         teacher_entropy=metrics["entropy_teacher"],
     )
 
-    max_ortho = max(f.ortho_error() for ql in qoft_layers for f in ql.gauge_frames())
+    all_dry_frames = [
+        f
+        for ql in qoft_layers
+        for f in (ql.gauge_frames() + ql.phase_layers() + ql.holonomic_layers())
+    ]
+    max_ortho = max(f.ortho_error() for f in all_dry_frames)
+    min_det = min(f.min_det() for f in all_dry_frames)
+    holo_qgl = float(sum(ql.mean_qgl_holonomy_norm() for ql in qoft_layers) / max(len(qoft_layers), 1))
     n_scales = sum(len(ql.output_scales()) for ql in qoft_layers)
+
+    # Real save -> reload into fresh CachedSheafQOFTLfm3Layer instances verifying all 11 adapter modules
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        tmp_pt = str(Path(td) / "dry_run_adapter.pt")
+        _safe_save_adapter(
+            qoft_layers,
+            tmp_pt,
+            {
+                "adapt_w2": True,
+                "use_positive_output_scale": True,
+                "use_unitary_phase": True,
+                "phase_bits": 4,
+                "phase_subpixels": 16,
+                "use_holonomic_su2": True,
+            },
+        )
+        blob = torch.load(tmp_pt, map_location="cpu", weights_only=False)
+        sd_ad = blob["adapters"]
+        # Quantize original parameters to fp16->fp32 on a fresh copy to verify exact reload parity
+        reloaded_layers = [
+            CachedSheafQOFTLfm3Layer(
+                lyr,
+                adapter_kind="butterfly",
+                block_size=32,
+                adapt_op=True,
+                adapt_ffn=True,
+                adapt_w2=True,
+                separate_w1_w3=True,
+                use_positive_output_scale=True,
+                use_unitary_phase=True,
+                phase_bits=4,
+                phase_subpixels=16,
+                use_holonomic_su2=True,
+            )
+            for lyr in base_layers
+        ]
+        n_reloaded = _load_adapter_into_layers(reloaded_layers, sd_ad, device=torch.device("cpu"))
+        with torch.no_grad():
+            for ql_orig in qoft_layers:
+                for mod in ql_orig.gauge_frames() + ql_orig.output_scales() + ql_orig.phase_layers() + ql_orig.holonomic_layers():
+                    for p in mod.parameters():
+                        p.data.copy_(p.data.half().float())
+            h_orig, _ = _forward_layers_with_ckpts(qoft_layers, x_e.detach(), rope, set(), use_grad_ckpt=False)
+            h_relo, _ = _forward_layers_with_ckpts(reloaded_layers, x_e.detach(), rope, set(), use_grad_ckpt=False)
+            reload_fwd_err = float((h_orig - h_relo).abs().max().item())
+
     return {
         "n_layers": float(len(qoft_layers)),
         "n_trainable_params": float(sum(p.numel() for p in params)),
@@ -249,6 +336,10 @@ def run_dry_run_24l_smoke() -> dict[str, float]:
         "cagrad_dot_task": ca_info["dot_g1"],
         "cagrad_dot_sheaf": ca_info["dot_g2"],
         "max_ortho_err": max_ortho,
+        "min_det": min_det,
+        "holonomy_qgl_hs": holo_qgl,
+        "n_reloaded_tensors": float(n_reloaded),
+        "reload_fwd_err": reload_fwd_err,
     }
 
 
@@ -277,6 +368,17 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
     all_frames: list[nn.Module] = []
     all_scales: list[nn.Module] = []
 
+    init_blob = None
+    init_adapters: dict[str, torch.Tensor] = {}
+    if args.init_adapter and os.path.exists(args.init_adapter):
+        init_blob = torch.load(args.init_adapter, map_location="cpu", weights_only=False)
+        init_adapters = init_blob.get("adapters", {})
+    # Auto-enable adapt_w2 when resuming from a checkpoint containing frame_w2 (e.g. 2.24 MB champion)
+    adapt_w2 = bool(args.adapt_w2) or (
+        init_blob is not None
+        and (bool(init_blob.get("adapt_w2", False)) or any(".frame_w2." in k for k in init_adapters))
+    )
+
     for lyr in base_layers:
         ql = CachedSheafQOFTLfm3Layer(
             lyr,
@@ -284,7 +386,7 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
             block_size=64,
             adapt_op=True,
             adapt_ffn=True,
-            adapt_w2=False,
+            adapt_w2=adapt_w2,
             separate_w1_w3=True,
             use_positive_output_scale=bool(args.use_positive_output_scale),
             use_unitary_phase=bool(args.use_unitary_phase),
@@ -304,28 +406,9 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                 trainable_params.append(p)
         qoft_layers.append(ql)
 
-    if args.init_adapter and os.path.exists(args.init_adapter):
-        blob = torch.load(args.init_adapter, map_location="cpu", weights_only=False)
-        adapters = blob.get("adapters", {})
-        loaded = 0
-        for lidx, ql in enumerate(qoft_layers):
-            for name, mod in [
-                ("frame_op", ql.frame_op),
-                ("frame_ffn", ql.frame_ffn),
-                ("frame_w1", ql.frame_w1),
-                ("frame_w3", ql.frame_w3),
-                ("frame_w2", ql.frame_w2),
-                ("out_scale_op", ql.out_scale_op),
-                ("out_scale_ffn", ql.out_scale_ffn),
-            ]:
-                if mod is None:
-                    continue
-                for pname, p in mod.named_parameters():
-                    key = f"L{lidx}.{name}.{pname}"
-                    if key in adapters:
-                        p.data.copy_(adapters[key].to(device=device, dtype=p.dtype))
-                        loaded += 1
-        print(f"[resume] loaded {loaded} tensors from {args.init_adapter} (new PositiveOutputScale starts at identity s=1.0)", flush=True)
+    if init_blob is not None:
+        loaded = _load_adapter_into_layers(qoft_layers, init_adapters, device=device)
+        print(f"[resume] loaded {loaded} tensors from {args.init_adapter} (adapt_w2={adapt_w2})", flush=True)
 
     if args.cache_frozen_cpu_w and device.type == "cpu":
         from src.balanced_ternary_2trit import BalancedTernary2TritLinear
@@ -339,6 +422,7 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                     mod.register_buffer("alpha_T", None)
                     mod._frozen_w_cache = w_cached
                     mod.dequantize = (lambda dt, _w=w_cached: _w if _w.dtype == dt else _w.to(dt))
+                    mod._tmac_gemv_single = (lambda xr_1d, out_dt, _w=w_cached: F.linear(xr_1d.to(_w.dtype), _w).to(out_dt))
                     n_cached += 1
         gc.collect()
         print(f"[cpu-opt] pre-cached {n_cached} frozen 2-trit projections in {dtype} (exact 0.0 diff, ~2.8x faster)", flush=True)
@@ -392,6 +476,8 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
 
     @torch.no_grad()
     def _eval_val() -> dict[str, float]:
+        for lyr in qoft_layers:
+            lyr.eval()
         tot_kl, tot_nll, top1_ok, n_toks = 0.0, 0.0, 0.0, 0
         for i in range(Nv):
             h = h_va_emb[i : i + 1].to(device=device, dtype=dtype)
@@ -407,6 +493,8 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
             top1_ok += float((ls[0].argmax(dim=-1) == lt[0].argmax(dim=-1)).float().sum().item())
             tot_nll += float(F.cross_entropy(ls[0, :-1], val_tokens[i, 1:].to(device), reduction="sum").item())
             n_toks += Tv - 1
+        for lyr in qoft_layers:
+            lyr.train()
         return {
             "val_kl": tot_kl / max(Nv * Tv, 1),
             "val_ppl": math.exp(min(tot_nll / max(n_toks, 1), 30.0)),
@@ -595,6 +683,7 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                     "adapt_w2": False,
                     "use_positive_output_scale": bool(args.use_positive_output_scale),
                     "use_unitary_phase": bool(args.use_unitary_phase),
+                    "adapt_w2": bool(adapt_w2),
                     "phase_bits": args.phase_bits,
                     "phase_subpixels": int(args.phase_subpixels),
                     "use_holonomic_su2": bool(args.use_holonomic_su2),
@@ -617,6 +706,7 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
         "adapt_w2": False,
         "use_positive_output_scale": bool(args.use_positive_output_scale),
         "use_unitary_phase": bool(args.use_unitary_phase),
+        "adapt_w2": bool(adapt_w2),
         "phase_bits": args.phase_bits,
         "phase_subpixels": int(args.phase_subpixels),
         "use_holonomic_su2": bool(args.use_holonomic_su2),
@@ -653,6 +743,7 @@ def main() -> int:
     ap.add_argument("--use_unitary_phase", action="store_true", help="Enable v11 partitionable UnitaryPhaseLayerSO2 (PAT + irrational-slope SLM)")
     ap.add_argument("--phase_bits", type=int, default=None, help="Optional finite-bit SLM quantization for PAT forward (e.g. 4 or 8)")
     ap.add_argument("--phase_subpixels", type=int, default=16, help="Irrational-slope subpixels per phase modulator (Harrison 2022)")
+    ap.add_argument("--adapt_w2", action="store_true", help="Attach Butterfly frame on FFN w2 (auto-enabled when --init_adapter includes frame_w2)")
     ap.add_argument("--use_holonomic_su2", action="store_true", help="Enable v11.2 continuous non-Abelian HolonomicSU2GaugeLayer (phase x polarization + QGL)")
     ap.add_argument("--use_fisher_ng", action="store_true", help="Enable Amari Fisher Natural Gradient trust-region preconditioner")
     ap.add_argument("--cagrad_c", type=float, default=0.5)

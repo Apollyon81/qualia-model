@@ -288,8 +288,14 @@ def evaluate_a100_model(
     run_triton_bench: bool = False,
 ) -> dict:
     t0 = time.perf_counter()
-    max_ortho = float(max(f.ortho_error() for ql in qoft_layers for f in ql.gauge_frames()))
-    min_det = float(min(f.min_det() for ql in qoft_layers for f in ql.gauge_frames()))
+    all_eval_frames = [
+        f
+        for ql in qoft_layers
+        for f in (ql.gauge_frames() + ql.phase_layers() + ql.holonomic_layers())
+    ]
+    max_ortho = float(max(f.ortho_error() for f in all_eval_frames)) if all_eval_frames else 0.0
+    min_det = float(min(f.min_det() for f in all_eval_frames)) if all_eval_frames else 1.0
+    holonomy_qgl_hs = float(sum(ql.mean_qgl_holonomy_norm() for ql in qoft_layers) / max(len(qoft_layers), 1))
     for ql in qoft_layers:
         ql.eval()
         for f in ql.gauge_frames():
@@ -441,8 +447,11 @@ def evaluate_a100_model(
     mg_total_steps = runner.total_steps
     runner.cleanup()
 
-    # Clean up temporary eval caches
+    # Clean up temporary eval caches and Butterfly inference buffers
     for ql in qoft_layers:
+        for f in ql.gauge_frames():
+            if hasattr(f, "clear_inference_cache"):
+                f.clear_inference_cache()
         for mod in ql.base.modules():
             if isinstance(mod, BalancedTernary2TritLinear):
                 if hasattr(mod, "_eval_w"):
@@ -550,6 +559,7 @@ def evaluate_a100_model(
         "gained_vs_bf16": gained,
         "max_ortho_err": max_ortho,
         "min_det": min_det,
+        "holonomy_qgl_hs": holonomy_qgl_hs,
         "positive_output_scale_stats": scale_stats,
         "so64_weighted_dist": round(so64_w, 5),
         "so32_conditioned_dist": round(so32_d, 5),
@@ -1040,7 +1050,8 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                     acc_gs[gname].zero_()
 
                 if fisher_precond is not None:
-                    fisher_precond.precondition_grads(trainable_params, lr=float(opt.param_groups[0]["lr"]))
+                    for pg in opt.param_groups:
+                        fisher_precond.precondition_grads(pg["params"], lr=float(pg["lr"]))
                 torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
                 opt.step()
                 sched.step()

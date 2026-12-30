@@ -55,11 +55,13 @@ from src.categorical_phase_hybrid import (
 )
 from src.voltron_model import Lfm3Layer, Lfm3MinimalConfig, compute_rope_cos_sin
 from src.voltron_v5_geometric import (
+    ButterflyGivensFrame,
     CachedSheafQOFTLfm3Layer,
     GaugeInvariantVectorOAMMonitor,
     HolonomicSU2GaugeLayer,
     OrthogonalOAMModeBank,
     PhaseInterferenceIOBridge,
+    UnitaryPhaseLayerSO2,
     compute_hyperspherical_energy_drift,
 )
 
@@ -275,6 +277,154 @@ def _verify_phase_holonomy_runtime_modules() -> dict[str, float]:
     }
 
 
+def _verify_adversarial_audit_regressions() -> dict[str, float]:
+    """T42: Behavioral regression suite proving every defect caught by the v11.3 adversarial audit stays fixed:
+      1. ButterflyGivensFrame.materialize_R()/ortho_error() ignore stale BF16 _cached_R after eval()+mutation.
+      2. CachedSheafQOFTLfm3Layer._forward_ffn_cached applies frame_w1/frame_w3/frame_w2 on non-ternary nn.Linear.
+      3. PhaseInterferenceIOBridge.balanced_readout handles complex optical fields (|R1|^2 - |R2|^2 -> Re(x), 1j -> 0).
+      4. _PATUnitPhaseSO2Fn and HolonomicSU2GaugeLayer work cleanly in bfloat16 with finite FP32 grads.
+      5. Save -> reload into fresh CachedSheafQOFTLfm3Layer preserves all 11 modules including frame_w2, phase, holo.
+      6. infer_voltron_ternary.py --dry_run loads M6-compatible adapter + Margin-Gated FP32 head cleanly.
+    """
+    torch.manual_seed(142)
+
+    # 1. ButterflyGivensFrame._cached_R stale cache regression
+    bf = ButterflyGivensFrame(64, block_size=32)
+    with torch.no_grad():
+        bf.thetas.fill_(0.25)
+    bf.eval()
+    bf.materialize_for_inference(dtype=torch.bfloat16)
+    r_before = bf.materialize_R().clone()
+    with torch.no_grad():
+        bf.thetas.fill_(0.75)
+    r_after = bf.materialize_R().clone()
+    bf_cache_bypass_delta = float((r_after - r_before).abs().max().item())
+    bf_ortho_fp32 = bf.ortho_error()
+    bf.clear_inference_cache()
+
+    # 2. Non-ternary FFN frame_w1/frame_w3/frame_w2 gradient flow + fresh instance save/reload
+    cfg = Lfm3MinimalConfig(
+        vocab_size=64,
+        hidden_size=128,
+        intermediate_size=256,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        head_dim=32,
+        layer_types=("conv", "full_attention"),
+        conv_L_cache=3,
+        conv_bias=False,
+        norm_eps=1e-5,
+        rope_parameters={"full_attention": {"rope_theta": 10000.0}, "sliding_attention": {"rope_theta": 10000.0}},
+        sliding_window=32,
+        use_sandwich_norm=False,
+    )
+    base_layers = [Lfm3Layer(cfg, i).float() for i in range(2)]
+    qls = [
+        CachedSheafQOFTLfm3Layer(
+            lyr,
+            adapter_kind="butterfly",
+            block_size=32,
+            adapt_op=True,
+            adapt_ffn=True,
+            adapt_w2=True,
+            separate_w1_w3=True,
+            use_positive_output_scale=True,
+            use_unitary_phase=True,
+            phase_bits=4,
+            phase_subpixels=16,
+            use_holonomic_su2=True,
+        )
+        for lyr in base_layers
+    ]
+    x = torch.randn(1, 4, 128)
+    pos = torch.arange(4).unsqueeze(0)
+    rope = {lt: compute_rope_cos_sin(cfg, lt, pos, torch.device("cpu"), torch.float32) for lt in ("full_attention", "sliding_attention")}
+    y = qls[1](qls[0](x, rope_cache=rope), rope_cache=rope)
+    y.pow(2).mean().backward()
+    w1_grad = float(qls[0].frame_w1.thetas.grad.abs().max().item())
+    w3_grad = float(qls[0].frame_w3.thetas.grad.abs().max().item())
+    w2_grad = float(qls[0].frame_w2.thetas.grad.abs().max().item())
+    holo_grad = float(qls[0].holo_ffn.su2_vec.grad.abs().max().item())
+
+    # 3. Complex balanced_readout regression (|R1|^2 - |R2|^2 = Re(x))
+    z_complex = torch.tensor([1j, -1j, 2.5 + 3.0j, -1.25 - 4.0j], dtype=torch.complex128)
+    bal_c = PhaseInterferenceIOBridge.balanced_readout(z_complex)
+    bal_complex_err = float((bal_c - z_complex.real).abs().max().item())
+
+    # 4. bfloat16 forward + backward for UnitaryPhaseLayerSO2 (PAT) and HolonomicSU2GaugeLayer
+    x_bf16 = torch.randn(4, 16, 128, dtype=torch.bfloat16, requires_grad=True)
+    up = UnitaryPhaseLayerSO2(128, phase_bits=4, n_subpixels=16)
+    hl = HolonomicSU2GaugeLayer(128)
+    with torch.no_grad():
+        up.theta.copy_(0.2 * torch.randn_like(up.theta))
+        hl.su2_vec.copy_(0.2 * torch.randn_like(hl.su2_vec))
+    y_bf16 = hl(up(x_bf16))
+    y_bf16.float().pow(2).mean().backward()
+    bf16_ok = bool(
+        y_bf16.dtype == torch.bfloat16
+        and torch.isfinite(y_bf16).all()
+        and torch.isfinite(up.theta.grad).all()
+        and torch.isfinite(hl.su2_vec.grad).all()
+        and up.theta.grad.abs().max().item() > 0.0
+        and hl.su2_vec.grad.abs().max().item() > 0.0
+    )
+
+    # 5. Full save -> reload into fresh CachedSheafQOFTLfm3Layer via _load_adapter_into_layers
+    from cloud_job.run_cloud_v8_cagrad_margin_24l import _load_adapter_into_layers, _safe_save_adapter
+    with torch.no_grad():
+        for ql in qls:
+            ql.frame_w2.thetas.fill_(0.08)
+            ql.phase_op.theta.fill_(0.14)
+            ql.holo_ffn.su2_vec.fill_(0.11)
+    with tempfile.TemporaryDirectory() as td:
+        p_tmp = str(Path(td) / "t42_reload.pt")
+        _safe_save_adapter(qls, p_tmp, {"adapt_w2": True, "use_unitary_phase": True, "use_holonomic_su2": True})
+        sd_tmp = torch.load(p_tmp, map_location="cpu", weights_only=False)["adapters"]
+        qls_fresh = [
+            CachedSheafQOFTLfm3Layer(
+                lyr,
+                adapter_kind="butterfly",
+                block_size=32,
+                adapt_op=True,
+                adapt_ffn=True,
+                adapt_w2=True,
+                separate_w1_w3=True,
+                use_positive_output_scale=True,
+                use_unitary_phase=True,
+                phase_bits=4,
+                phase_subpixels=16,
+                use_holonomic_su2=True,
+            )
+            for lyr in base_layers
+        ]
+        n_reloaded = _load_adapter_into_layers(qls_fresh, sd_tmp, device=torch.device("cpu"))
+        with torch.no_grad():
+            for ql in qls:
+                for mod in ql.gauge_frames() + ql.output_scales() + ql.phase_layers() + ql.holonomic_layers():
+                    for p in mod.parameters():
+                        p.data.copy_(p.data.half().float())
+            y_src = qls[1](qls[0](x, rope_cache=rope), rope_cache=rope)
+            y_rel = qls_fresh[1](qls_fresh[0](x, rope_cache=rope), rope_cache=rope)
+            reload_fwd_err = float((y_src - y_rel).abs().max().item())
+
+    # 6. infer_voltron_ternary.py dry_run verification
+    from scripts.infer_voltron_ternary import run_inference_dry_run
+    infer_res = run_inference_dry_run()
+
+    return {
+        "bf_cache_bypass_delta": bf_cache_bypass_delta,
+        "bf_ortho_fp32": bf_ortho_fp32,
+        "min_ffn_nonternary_grad": min(w1_grad, w3_grad, w2_grad, holo_grad),
+        "bal_complex_err": bal_complex_err,
+        "bf16_pat_su2_ok": float(bf16_ok),
+        "n_reloaded": float(n_reloaded),
+        "reload_fwd_err": reload_fwd_err,
+        "infer_dry_run_ok": float(infer_res["dry_run_ok"]),
+        "infer_champion_144": float(infer_res["champion_present_and_144"]),
+    }
+
+
 async def main() -> None:
     t34 = verify_pat_vs_insilico_and_irrational_slm()
     t35 = verify_psi_balanced_and_spatiotemporal_readout()
@@ -283,6 +433,7 @@ async def main() -> None:
     t38_39 = verify_v11_six_pillar_non_breaking_and_naive_intensity_failure()
     t40_m6 = _verify_real_m6_d2048_layer()
     t41_rt = _verify_phase_holonomy_runtime_modules()
+    t42_reg = _verify_adversarial_audit_regressions()
 
     a100_src = (ROOT / "cloud_job" / "run_a100_v8_integral_24l.py").read_text(encoding="utf-8")
     cloud_src = (ROOT / "cloud_job" / "run_cloud_v8_cagrad_margin_24l.py").read_text(encoding="utf-8")
@@ -480,6 +631,28 @@ async def main() -> None:
                 f"QPI+internal-|Ux|^2 guards active=True"
             ),
         },
+        {
+            "test_id": "T42",
+            "pillar": "Adversarial Audit Regressions (BF16 PAT+SU2, Butterfly Cache, Non-Ternary FFN, Complex Balanced, Reload & Infer CLI)",
+            "metric_name": "reload_fwd_err",
+            "before_val": 0.0,
+            "after_val": float(f"{t42_reg['reload_fwd_err']:.3e}"),
+            "passed": bool(
+                t42_reg["bf_cache_bypass_delta"] > 0.1
+                and t42_reg["bf_ortho_fp32"] < 1e-5
+                and t42_reg["min_ffn_nonternary_grad"] > 0.0
+                and t42_reg["bal_complex_err"] < 1e-12
+                and t42_reg["bf16_pat_su2_ok"] == 1.0
+                and t42_reg["n_reloaded"] == 20.0
+                and t42_reg["reload_fwd_err"] < 1e-6
+                and t42_reg["infer_dry_run_ok"] == 1.0
+            ),
+            "summary": (
+                f"Butterfly stale-cache delta={t42_reg['bf_cache_bypass_delta']:.2f} (ortho={t42_reg['bf_ortho_fp32']:.1e}); "
+                f"FFN w1/w3/w2/holo min_grad={t42_reg['min_ffn_nonternary_grad']:.1e}; complex balanced err={t42_reg['bal_complex_err']:.1e}; "
+                f"BF16 PAT+SU2=True; fresh reload 20/20 err={t42_reg['reload_fwd_err']:.1e}; infer_cli dry_run=True"
+            ),
+        },
     ]
 
     all_pass = all(r["passed"] for r in records)
@@ -487,13 +660,13 @@ async def main() -> None:
     out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(
         json.dumps(
-            {"all_pass": all_pass, "records": records, "raw": {"t34": t34, "t35": t35, "t36": t36, "t37": t37, "t38_39": t38_39, "t40_m6": t40_m6, "t41_rt": t41_rt}},
+            {"all_pass": all_pass, "records": records, "raw": {"t34": t34, "t35": t35, "t36": t36, "t37": t37, "t38_39": t38_39, "t40_m6": t40_m6, "t41_rt": t41_rt, "t42_reg": t42_reg}},
             indent=2,
         ),
         encoding="utf-8",
     )
     try:
-        rec = await qualia.table("geometric-rigor-v113-allpass").write(
+        rec = await qualia.table("geometric-rigor-v114-audited").write(
             records, row_ids=[r["test_id"] for r in records]
         )
     except Exception as exc:

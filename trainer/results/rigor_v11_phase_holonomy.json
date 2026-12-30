@@ -42,9 +42,9 @@
       "pillar": "25-Step REAL Multi-Step 24L Training (ALL v6-v11 + Residual-Branch phase_op/phase_ffn active)",
       "metric_name": "loss_task_25step_drop_pct",
       "before_val": 0.0089,
-      "after_val": 0.0013,
+      "after_val": 0.0017,
       "passed": true,
-      "summary": "25 steps: loss 0.0089->0.0013 (-85.7%); P1 base_delta=0; P2/P3 ortho=9.3e-07, det=0.999999, mhe=3.6e-07; P4 pyth=4.5e-10, eta=0.003; P5 CAGrad>0, flips=0"
+      "summary": "25 steps: loss 0.0089->0.0017 (-81.1%); P1 base_delta=0; P2/P3 ortho=9.9e-07, det=0.999998, mhe=4.2e-07; P4 pyth=8.1e-10, eta=0.005; P5 CAGrad>0, flips=0"
     },
     {
       "test_id": "T39",
@@ -53,7 +53,7 @@
       "before_val": 0.3902,
       "after_val": 0.057,
       "passed": true,
-      "summary": "|Ux|^2 parity collapse=1.000, MHE=0.728; Residual-stream bug drift=0.390 vs residual-branch=0.057 (6.8x safer)"
+      "summary": "|Ux|^2 parity collapse=1.000, MHE=0.726; Residual-stream bug drift=0.390 vs residual-branch=0.057 (6.8x safer)"
     },
     {
       "test_id": "T40",
@@ -72,6 +72,15 @@
       "after_val": 2.384e-07,
       "passed": true,
       "summary": "HolonomicSU2 D=2048 ortho=4.4e-15, det=1.000000, mhe=2.4e-07, qgl=0.354; 7D OAM roundtrip=6.7e-10, gauge=0.0e+00; QPI+internal-|Ux|^2 guards active=True"
+    },
+    {
+      "test_id": "T42",
+      "pillar": "Adversarial Audit Regressions (BF16 PAT+SU2, Butterfly Cache, Non-Ternary FFN, Complex Balanced, Reload & Infer CLI)",
+      "metric_name": "reload_fwd_err",
+      "before_val": 0.0,
+      "after_val": 0.0,
+      "passed": true,
+      "summary": "Butterfly stale-cache delta=0.64 (ortho=7.6e-07); FFN w1/w3/w2/holo min_grad=2.4e-03; complex balanced err=8.9e-16; BF16 PAT+SU2=True; fresh reload 20/20 err=0.0e+00; infer_cli dry_run=True"
     }
   ],
   "raw": {
@@ -122,22 +131,22 @@
     },
     "t38_39": {
       "loss_task_start": 0.008872980251908302,
-      "loss_task_end": 0.0012731757014989853,
-      "loss_reduction_pct": 85.65109280813327,
+      "loss_task_end": 0.001673637074418366,
+      "loss_reduction_pct": 81.13782486940148,
       "p1_base_delta": 0.0,
-      "p2_p3_max_ortho_err": 9.275647698814282e-07,
-      "p2_p3_min_det": 0.9999987483024597,
-      "p3_unitary_mhe_cos_drift": 3.5762786865234375e-07,
+      "p2_p3_max_ortho_err": 9.860260661298526e-07,
+      "p2_p3_min_det": 0.9999983906745911,
+      "p3_unitary_mhe_cos_drift": 4.172325134277344e-07,
       "p3_unitary_parity_err": 0.0,
-      "p4_pyth_ortho_err": 4.4676309525644744e-10,
-      "p4_thermo_eta": 0.003481635956872601,
+      "p4_pyth_ortho_err": 8.144775718158105e-10,
+      "p4_thermo_eta": 0.005452903813954777,
       "p4_direction_ok": 1.0,
-      "p5_cagrad_dot_task": 5.489950126502663e-06,
-      "p5_cagrad_dot_sheaf": 2.8297075914451852e-05,
+      "p5_cagrad_dot_task": 1.607669037184678e-05,
+      "p5_cagrad_dot_sheaf": 5.016526483814232e-05,
       "p5_mg_fp32_flips": 0.0,
       "residual_branch_drift": 0.05703004449605942,
       "residual_stream_bug_drift": 0.3901807367801666,
-      "naive_sq_mhe_cos_drift": 0.7280751466751099,
+      "naive_sq_mhe_cos_drift": 0.7261501550674438,
       "naive_sq_parity_collapse": 1.0
     },
     "t40_m6": {
@@ -166,6 +175,17 @@
       "qpi_wrap_guard_ok": 1.0,
       "internal_sq_guard_ok": 1.0,
       "balanced_err": 0.0
+    },
+    "t42_reg": {
+      "bf_cache_bypass_delta": 0.6442143321037292,
+      "bf_ortho_fp32": 7.585977641610953e-07,
+      "min_ffn_nonternary_grad": 0.0024232068099081516,
+      "bal_complex_err": 8.881784197001252e-16,
+      "bf16_pat_su2_ok": 1.0,
+      "n_reloaded": 20.0,
+      "reload_fwd_err": 0.0,
+      "infer_dry_run_ok": 1.0,
+      "infer_champion_144": 1.0
     }
   }
 }

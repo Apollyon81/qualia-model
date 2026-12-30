@@ -4,18 +4,19 @@ Mapa curto e contrato operacional de baixa latência e alta confiabilidade para 
 
 ## 1. Mapa do Repositório (carregue detalhes sob demanda)
 
-- **Visão pública (GitHub):** `README.md` (mapa linear/não-linear dos 6 pilares, resultados e fontes — **sem** tokens internos `[[claim:...]]`).
+- **Visão pública (GitHub):** `README.md` (mapa linear/não-linear dos 6 pilares, resultados e fontes — **sem** tokens internos).
 - **Estado vivo entre sessões:** `PROGRESS.md` (`done`, `current`, `decisions`, `dead_ends`, `next`).
 - **Invariantes estáveis e checkpoints:** `MEMORY.md` (caminhos, hashes, hardware local e descartados).
-- **Plano técnico canônico:** `docs/plano-geometrico-revisado.md` (Seções 1–8.5).
-- **Código-fonte geométrico:** `trainer/src/` (`voltron_v5_geometric.py`, `voltron_geometric_qat.py`, `rotations_ternary.py`, `balanced_ternary_2trit.py`, `categorical_phase_hybrid.py`).
-- **Sensores / validação mecânica:** `trainer/scripts/harness_gate.py` (orquestra UTF-8, paredes, invariantes C1–C6 e as suítes `validate_unified_rigor_v6.py` + `validate_spin_and_limitations_v7.py`).
+- **Plano técnico canônico:** `docs/plano-geometrico-revisado.md` (Seções 1–8.9).
+- **Código-fonte geométrico:** `trainer/src/` (`voltron_v5_geometric.py`, `phase_holonomy_runtime.py`, `voltron_geometric_qat.py`, `rotations_ternary.py`, `balanced_ternary_2trit.py`, `categorical_phase_hybrid.py`).
+- **Treino 24L e inferência:** `trainer/cloud_job/run_a100_v8_integral_24l.py`, `trainer/cloud_job/run_cloud_v8_cagrad_margin_24l.py` e `trainer/scripts/infer_voltron_ternary.py`.
+- **Sensores / validação mecânica:** `trainer/scripts/harness_gate.py` (6 gates: UTF-8, higiene `README`, zero temporários, parede `M6`, invariantes `C1–C6` + símbolos `v6–v11`, e suítes `v6..v11` = **42/42 testes PASS**).
 
 ## 2. Contrato, Paredes e Saídas (Harness Engineering)
 
-- **`done_when` obrigatório:** nenhuma edição em `trainer/src/`, `README.md` ou `docs/` é dada como concluída sem `python trainer/scripts/harness_gate.py` retornar `HARNESS_GATE=PASS` (`exit 0`) e gravar o trace em `trainer/results/harness_trace.jsonl`.
+- **`done_when` obrigatório:** nenhuma edição em `trainer/src/`, `trainer/cloud_job/`, `README.md` ou `docs/` é dada como concluída sem `python trainer/scripts/harness_gate.py` retornar `HARNESS_GATE=PASS` (`exit 0`) e gravar o trace em `trainer/results/harness_trace.jsonl`.
 - **Paredes (`never_touch` / integridade):**
-  - Nunca sobrescrever checkpoints completos (`model/voltron_m6_g32_packed.pt`, ~826 MB) com adaptadores (~0,91 MB); usar `trainer/scripts/sync_cloud_model.py`.
+  - Nunca sobrescrever checkpoints completos (`model/voltron_m6_g32_packed.pt`, ~826 MB) com adaptadores (~2,24 MB); usar `trainer/scripts/sync_cloud_model.py`.
   - Nunca deixar arquivos temporários (`_tmp_*.py`, `*.preview.png`) ou tokens internos Qualia no `README.md` público.
   - Manter todos os arquivos de código e documentação em **UTF-8 estrito** (no Windows, usar `PYTHONIOENCODING=utf-8` e `FASTSH_FALLBACK_ENCODING=cp1252`).
 - **Três saídas explícitas (Exits):**

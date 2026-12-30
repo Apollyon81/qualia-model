@@ -293,11 +293,12 @@ class PhaseInterferenceIOBridge:
     @staticmethod
     def balanced_readout(x: torch.Tensor, ref_amp: float = 1.0) -> torch.Tensor:
         """Signed balanced photodetection ||R1||^2 - ||R2||^2 (Huang et al. 2022, arXiv:2212.09975).
-        Preserves exact balanced ternary sign parity x -> -x => y -> -y (unlike naive |x|^2).
+        Preserves exact balanced ternary sign parity x -> -x => y -> -y (unlike naive |x|^2),
+        and works strictly as Re(x) for complex optical fields via squared modulus |R1|^2 - |R2|^2.
         """
         r1 = 0.5 * (float(ref_amp) + x)
         r2 = 0.5 * (float(ref_amp) - x)
-        return (r1 * r1 - r2 * r2) / float(ref_amp)
+        return (r1.abs().pow(2) - r2.abs().pow(2)) / float(ref_amp)
 
     @staticmethod
     def optical_residual_mix(x: torch.Tensor, fx: torch.Tensor, alpha: float = 0.5) -> torch.Tensor:
