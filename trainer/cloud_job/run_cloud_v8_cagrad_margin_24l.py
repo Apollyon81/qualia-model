@@ -684,10 +684,9 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                     "block_size": 64,
                     "separate_w1_w3": True,
                     "adapt_op": True,
-                    "adapt_w2": False,
+                    "adapt_w2": bool(adapt_w2),
                     "use_positive_output_scale": bool(args.use_positive_output_scale),
                     "use_unitary_phase": bool(args.use_unitary_phase),
-                    "adapt_w2": bool(adapt_w2),
                     "phase_bits": args.phase_bits,
                     "phase_subpixels": int(args.phase_subpixels),
                     "use_holonomic_su2": bool(args.use_holonomic_su2),
@@ -724,6 +723,10 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
         "history": history,
     }
     _safe_save_adapter(qoft_layers, args.save_adapter, meta)
+    # Verify exact export <-> eval parity (F2): reload exported FP16 adapter and record post-export val_metrics
+    saved_ad = torch.load(args.save_adapter, map_location="cpu", weights_only=False).get("adapters", {})
+    _load_adapter_into_layers(qoft_layers, saved_ad, device=device)
+    meta["val_metrics_exported"] = _eval_val()
     out_json = os.path.join(args.results_dir, "v8_cagrad_margin_24l_train.json")
     os.makedirs(args.results_dir, exist_ok=True)
     with open(out_json, "w", encoding="utf-8") as fh:
