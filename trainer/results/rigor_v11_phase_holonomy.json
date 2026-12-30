@@ -81,6 +81,15 @@
       "after_val": 0.0,
       "passed": true,
       "summary": "Butterfly stale-cache delta=0.64 (ortho=7.6e-07); FFN w1/w3/w2/holo min_grad=2.4e-03; complex balanced err=8.9e-16; BF16 PAT+SU2=True; fresh reload 20/20 err=0.0e+00; infer_cli dry_run=True"
+    },
+    {
+      "test_id": "T43",
+      "pillar": "Pipeline Fidelity F2/F3/F5/F6 (Export Parity, Exact Cosine, Cache SHA-256 Manifest, Portable Snapshot)",
+      "metric_name": "f3_lr_final",
+      "before_val": 0.001,
+      "after_val": 5e-05,
+      "passed": true,
+      "summary": "F6 portable snapshot (0 user paths)=True; F5 cache SHA-256+dense invalidation=True; F3 exact cosine under grad_accum=4 lr_final=5.0e-05; F2 export<->eval parity=True"
     }
   ],
   "raw": {
@@ -186,6 +195,15 @@
       "reload_fwd_err": 0.0,
       "infer_dry_run_ok": 1.0,
       "infer_champion_144": 1.0
+    },
+    "t43_fid": {
+      "f6_no_hardcoded_path": 1.0,
+      "f6_override_ok": 1.0,
+      "f5_detects_dense": 1.0,
+      "f5_detects_sf_change": 1.0,
+      "f3_exact_cosine": 1.0,
+      "f3_lr_final": 5e-05,
+      "f2_eval_parity": 1.0
     }
   }
 }

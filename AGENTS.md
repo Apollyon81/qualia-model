@@ -10,7 +10,7 @@ Mapa curto e contrato operacional de baixa latência e alta confiabilidade para 
 - **Plano técnico canônico:** `docs/plano-geometrico-revisado.md` (Seções 1–8.9).
 - **Código-fonte geométrico:** `trainer/src/` (`voltron_v5_geometric.py`, `phase_holonomy_runtime.py`, `voltron_geometric_qat.py`, `rotations_ternary.py`, `balanced_ternary_2trit.py`, `categorical_phase_hybrid.py`).
 - **Treino 24L e inferência:** `trainer/cloud_job/run_a100_v8_integral_24l.py`, `trainer/cloud_job/run_cloud_v8_cagrad_margin_24l.py` e `trainer/scripts/infer_voltron_ternary.py`.
-- **Sensores / validação mecânica:** `trainer/scripts/harness_gate.py` (6 gates: UTF-8, higiene `README`, zero temporários, parede `M6`, invariantes `C1–C6` + símbolos `v6–v11`, e suítes `v6..v11` = **42/42 testes PASS**).
+- **Sensores / validação mecânica:** `trainer/scripts/harness_gate.py` (6 gates: UTF-8, higiene `README`, zero temporários, parede `M6`, invariantes `C1–C6` + símbolos `v6–v11`, e suítes `v6..v11` = **43/43 testes PASS**).
 
 ## 2. Contrato, Paredes e Saídas (Harness Engineering)
 

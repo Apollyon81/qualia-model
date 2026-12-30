@@ -282,7 +282,7 @@ def run_e2e_free_energy_qp(
             {"params": aux_params, "lr": lr_aux, "weight_decay": 0.0},
         ]
     )
-    total_opt_steps = max(epochs * (N // grad_accum), 1)
+    total_opt_steps = max(epochs * math.ceil(N / grad_accum), 1)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=total_opt_steps, eta_min=1e-5)
 
     history = []
@@ -482,7 +482,7 @@ def run_cayley_trit_qat_ablation(
         weight_decay=0.0,
     )
     total_steps = epochs * N
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(total_steps // grad_accum, 1), eta_min=1e-5)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(math.ceil(total_steps / grad_accum), 1), eta_min=1e-5)
 
     torch.manual_seed(42)
     global_step = 0

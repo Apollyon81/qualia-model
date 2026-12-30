@@ -66,13 +66,67 @@ from src.voltron_v5_geometric import (
 # 1. Expanded strictly-disjoint 336x256 OPD corpus & BF16 teacher sheaf cache
 # ---------------------------------------------------------------------------
 
+def _sha256_file_head(path: str, max_bytes: int = 131072) -> str:
+    """Fast deterministic fingerprint of file size + head bytes (works for both .pt and 4 GB safetensors)."""
+    import hashlib
+    if not path or not os.path.isfile(path):
+        return "missing"
+    h = hashlib.sha256()
+    st = os.stat(path)
+    h.update(f"size={st.st_size};".encode("utf-8"))
+    with open(path, "rb") as fh:
+        h.update(fh.read(max_bytes))
+    return h.hexdigest()
+
+
+def _build_336_cache_manifest(
+    cache_dir: str,
+    data_dir: str,
+    snap_dir: str,
+    ckpt_layers: list[int],
+) -> dict:
+    return {
+        "schema_version": 2,
+        "ckpt_layers": sorted(int(c) for c in ckpt_layers),
+        "opd128_fp": _sha256_file_head(os.path.join(cache_dir, "opd_hybrid_corpus_256.pt")),
+        "tokens_calib_fp": _sha256_file_head(os.path.join(data_dir, "tokens_calib_v2_expanded.pt")),
+        "bf16_config_fp": _sha256_file_head(os.path.join(snap_dir, "config.json")),
+        "bf16_safetensors_fp": _sha256_file_head(os.path.join(snap_dir, "model.safetensors")),
+    }
+
+
 @torch.no_grad()
-def ensure_expanded_336_cache(cache_dir: str, data_dir: str, snap_dir: str, device: torch.device) -> tuple[str, str]:
+def ensure_expanded_336_cache(
+    cache_dir: str,
+    data_dir: str,
+    snap_dir: str,
+    device: torch.device,
+    ckpt_layers: Optional[list[int]] = None,
+) -> tuple[str, str]:
+    target_ckpts = sorted(int(c) for c in (ckpt_layers if ckpt_layers is not None else SHEAF_CKPT_LAYERS))
     corpus_path = os.path.join(cache_dir, "opd_expanded_336x256.pt")
     sheaf_path = os.path.join(cache_dir, "bf16_teacher_sheaf_ckpts_336.pt")
-    if os.path.exists(corpus_path) and os.path.exists(sheaf_path):
-        print(f"[cache] Reusing existing 336x256 OPD + sheaf cache in {cache_dir}", flush=True)
-        return corpus_path, sheaf_path
+    manifest_path = os.path.join(cache_dir, "cache_manifest_336.json")
+    expected_manifest = _build_336_cache_manifest(cache_dir, data_dir, snap_dir, target_ckpts)
+
+    if os.path.isfile(corpus_path) and os.path.isfile(sheaf_path) and os.path.isfile(manifest_path):
+        try:
+            saved_manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+        except Exception:
+            saved_manifest = {}
+        # Reuse ONLY when every source fingerprint matches and cached ckpts cover target_ckpts!
+        saved_ckpts = set(int(c) for c in saved_manifest.get("ckpt_layers", []))
+        if (
+            saved_manifest.get("schema_version") == expected_manifest["schema_version"]
+            and saved_manifest.get("opd128_fp") == expected_manifest["opd128_fp"]
+            and saved_manifest.get("tokens_calib_fp") == expected_manifest["tokens_calib_fp"]
+            and saved_manifest.get("bf16_config_fp") == expected_manifest["bf16_config_fp"]
+            and saved_manifest.get("bf16_safetensors_fp") == expected_manifest["bf16_safetensors_fp"]
+            and set(target_ckpts).issubset(saved_ckpts)
+        ):
+            print(f"[cache] Reusing fingerprint-verified 336x256 OPD + sheaf cache in {cache_dir}", flush=True)
+            return corpus_path, sheaf_path
+        print(f"[cache] Fingerprint or ckpt_layers mismatch in {manifest_path}; rebuilding cache cleanly...", flush=True)
 
     os.makedirs(cache_dir, exist_ok=True)
     opd128 = torch.load(os.path.join(cache_dir, "opd_hybrid_corpus_256.pt"), weights_only=True)
@@ -113,7 +167,7 @@ def ensure_expanded_336_cache(cache_dir: str, data_dir: str, snap_dir: str, devi
 
     pos = torch.arange(train_tokens.shape[1], device=device).unsqueeze(0)
     rope = {lt: compute_rope_cos_sin(cfg, lt, pos, device, torch.bfloat16) for lt in ("full_attention", "sliding_attention")}
-    ckpt_set = set(SHEAF_CKPT_LAYERS)
+    ckpt_set = set(target_ckpts)
     ckpts: dict[int, torch.Tensor] = {}
 
     t0 = time.perf_counter()
@@ -133,8 +187,9 @@ def ensure_expanded_336_cache(cache_dir: str, data_dir: str, snap_dir: str, devi
                 ckpts[lidx] = h.detach().to(torch.bfloat16).cpu()
             del lyr, sd
     torch.save(ckpts, sheaf_path)
+    Path(manifest_path).write_text(json.dumps(expected_manifest, indent=2), encoding="utf-8")
     torch.cuda.empty_cache()
-    print(f"[cache] Built {sheaf_path} ({len(ckpts)} ckpts, 336x256) in {time.perf_counter()-t0:.1f}s", flush=True)
+    print(f"[cache] Built {sheaf_path} ({len(ckpts)} ckpts, 336x256) + manifest in {time.perf_counter()-t0:.1f}s", flush=True)
     return corpus_path, sheaf_path
 
 
@@ -700,7 +755,8 @@ async def run_experiment(args: argparse.Namespace) -> dict:
     snap_dir = resolve_clean_bf16_snapshot()
     cfg = Lfm3MinimalConfig.from_json(os.path.join(snap_dir, "config.json"))
     if args.corpus == "expanded336":
-        corpus_path, sheaf_path = ensure_expanded_336_cache(args.cache_dir, args.data_dir, snap_dir, device)
+        req_ckpts = list(SHEAF_CKPT_LAYERS_DENSE) if getattr(args, "sheaf_ckpts", "default") == "dense" else list(SHEAF_CKPT_LAYERS)
+        corpus_path, sheaf_path = ensure_expanded_336_cache(args.cache_dir, args.data_dir, snap_dir, device, ckpt_layers=req_ckpts)
     else:
         corpus_path = os.path.join(args.cache_dir, "opd_hybrid_corpus_256.pt")
         sheaf_path = os.path.join(args.cache_dir, "bf16_teacher_sheaf_ckpts.pt")
@@ -900,8 +956,9 @@ async def run_experiment(args: argparse.Namespace) -> dict:
         for i in range(val_tokens.shape[0]):
             hs = norm_head(h[i : i + 1])
             ht = norm_head(h_val_ref[i : i + 1])
-            ls = F.linear(hs, lm_w).float()
-            lt = F.linear(ht, lm_w).float()
+            # Match exported inference/evaluation head (Margin-Gated FP32 lm_head, eliminates BF16 flips in best_state selection)
+            ls, _ = margin_gated_fp32_head_logits(hs, lm_w, margin_tau=0.25)
+            lt, _ = margin_gated_fp32_head_logits(ht, lm_w, margin_tau=0.25)
             lps = F.log_softmax(ls[0], dim=-1)
             lpt = F.log_softmax(lt[0], dim=-1)
             tot_kl += float((lpt.exp() * (lpt - lps)).sum().item())
@@ -1168,6 +1225,10 @@ async def run_experiment(args: argparse.Namespace) -> dict:
         "history": history,
     }
     _safe_save_adapter(qoft_layers, args.save_adapter, save_meta)
+    # Enforce exact export <-> eval parity (F2a): reload the saved FP16 adapter weights before evaluating
+    saved_ad = torch.load(args.save_adapter, map_location="cpu", weights_only=False).get("adapters", {})
+    from cloud_job.run_cloud_v8_cagrad_margin_24l import _load_adapter_into_layers
+    _load_adapter_into_layers(qoft_layers, saved_ad, device=device)
 
     # If full-model integral (alpha/norms/conv modified), save standalone drop-in 826 MB packed 2-trit checkpoint!
     if args.save_packed_m6 and (args.train_alpha or args.train_norms_conv):

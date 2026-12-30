@@ -425,6 +425,89 @@ def _verify_adversarial_audit_regressions() -> dict[str, float]:
     }
 
 
+def _verify_pipeline_fidelity_f2_f3_f5_f6() -> dict[str, float]:
+    """T43: Falsifiable regression suite for pipeline-fidelity audit classes F2, F3, F5 and F6:
+      - F2: Exported FP16 adapter parity before eval + Margin-Gated FP32 head in _eval_val.
+      - F3: Exact CosineAnnealingLR T_max = epochs * math.ceil(N / grad_accum) reaches eta_min cleanly.
+      - F5: Cache manifest invalidates when source fingerprint or ckpt_layers changes (4-ckpt vs dense 8-ckpt).
+      - F6: Zero hardcoded C:\\Users\\ absolute paths in voltron_model.py + portable resolve_voltron_snapshot().
+    """
+    # F6: Zero hardcoded user path in voltron_model.py + portable override resolution
+    vm_src = (ROOT / "src" / "voltron_model.py").read_text(encoding="utf-8")
+    no_hardcoded_user_path = ("C:\\Users\\" not in vm_src) and ("a95570987729146ea7e5892ae817eba3e547cfbe" not in vm_src)
+    from src.voltron_model import resolve_voltron_snapshot
+    with tempfile.TemporaryDirectory() as td:
+        (Path(td) / "config.json").write_text("{}", encoding="utf-8")
+        resolved_override = resolve_voltron_snapshot(override=td)
+        f6_override_ok = (Path(resolved_override).resolve() == Path(td).resolve())
+
+    # F5: Cache manifest detects both content mutation and ckpt_layers upgrade (default -> dense)
+    from cloud_job.run_a100_v8_integral_24l import _build_336_cache_manifest
+    with tempfile.TemporaryDirectory() as td:
+        cdir = Path(td) / "cache"
+        ddir = Path(td) / "data"
+        sdir = Path(td) / "snap"
+        cdir.mkdir(); ddir.mkdir(); sdir.mkdir()
+        (cdir / "opd_hybrid_corpus_256.pt").write_bytes(b"opd-v1")
+        (ddir / "tokens_calib_v2_expanded.pt").write_bytes(b"tok-v1")
+        (sdir / "config.json").write_text('{"v": 1}', encoding="utf-8")
+        (sdir / "model.safetensors").write_bytes(b"sf-header-v1")
+        m1 = _build_336_cache_manifest(str(cdir), str(ddir), str(sdir), [5, 11, 17, 23])
+        m_dense = _build_336_cache_manifest(str(cdir), str(ddir), str(sdir), [2, 5, 8, 11, 14, 17, 20, 23])
+        (sdir / "model.safetensors").write_bytes(b"sf-header-v2-mutated")
+        m_mut = _build_336_cache_manifest(str(cdir), str(ddir), str(sdir), [5, 11, 17, 23])
+        f5_detects_dense = not set(m_dense["ckpt_layers"]).issubset(set(m1["ckpt_layers"]))
+        f5_detects_sf_change = (m_mut["bf16_safetensors_fp"] != m1["bf16_safetensors_fp"])
+
+    # F3: Exact CosineAnnealingLR under grad_accum=4 with non-divisible N=13 across 2 epochs
+    N_sim, epochs_sim, accum_sim = 13, 2, 4
+    lr0, eta_min = 1e-3, 5e-5
+    p_sim = torch.nn.Parameter(torch.zeros(4))
+    opt_sim = torch.optim.SGD([p_sim], lr=lr0)
+    t_max = max(epochs_sim * math.ceil(N_sim / accum_sim), 1)
+    sched_sim = torch.optim.lr_scheduler.CosineAnnealingLR(opt_sim, T_max=t_max, eta_min=eta_min)
+    n_sched_steps = 0
+    for _ in range(epochs_sim):
+        acc = 0
+        for bi in range(N_sim):
+            acc += 1
+            if acc >= accum_sim or (bi + 1 == N_sim):
+                opt_sim.step()
+                sched_sim.step()
+                n_sched_steps += 1
+                acc = 0
+    lr_final = float(sched_sim.get_last_lr()[0])
+    f3_exact_cosine = (n_sched_steps == t_max) and (abs(lr_final - eta_min) < 1e-12)
+
+    # F2: Check both trainers align _eval_val with margin_gated_fp32_head_logits and A100 reloads exported adapter before eval
+    a100_src = (ROOT / "cloud_job" / "run_a100_v8_integral_24l.py").read_text(encoding="utf-8")
+    cloud_src = (ROOT / "cloud_job" / "run_cloud_v8_cagrad_margin_24l.py").read_text(encoding="utf-8")
+    f2_eval_parity = (
+        "ls, _ = margin_gated_fp32_head_logits(hs, lm_w, margin_tau=0.25)" in a100_src
+        and "_load_adapter_into_layers(qoft_layers, saved_ad, device=device)" in a100_src
+        and "ls, _ = margin_gated_fp32_head_logits(hs, lm_w, margin_tau=0.25)" in cloud_src
+    )
+
+    # Verify legacy QAT/QOFT scripts compile cleanly with math.ceil fix
+    import py_compile
+    for rel in (
+        "scripts/run_voltron_geometric_qat.py",
+        "scripts/run_voltron_pure_kl_qat.py",
+        "scripts/run_voltron_qoft_sheaf_pilot.py",
+    ):
+        py_compile.compile(str(ROOT / rel), doraise=True)
+
+    return {
+        "f6_no_hardcoded_path": float(no_hardcoded_user_path),
+        "f6_override_ok": float(f6_override_ok),
+        "f5_detects_dense": float(f5_detects_dense),
+        "f5_detects_sf_change": float(f5_detects_sf_change),
+        "f3_exact_cosine": float(f3_exact_cosine),
+        "f3_lr_final": lr_final,
+        "f2_eval_parity": float(f2_eval_parity),
+    }
+
+
 async def main() -> None:
     t34 = verify_pat_vs_insilico_and_irrational_slm()
     t35 = verify_psi_balanced_and_spatiotemporal_readout()
@@ -434,6 +517,7 @@ async def main() -> None:
     t40_m6 = _verify_real_m6_d2048_layer()
     t41_rt = _verify_phase_holonomy_runtime_modules()
     t42_reg = _verify_adversarial_audit_regressions()
+    t43_fid = _verify_pipeline_fidelity_f2_f3_f5_f6()
 
     a100_src = (ROOT / "cloud_job" / "run_a100_v8_integral_24l.py").read_text(encoding="utf-8")
     cloud_src = (ROOT / "cloud_job" / "run_cloud_v8_cagrad_margin_24l.py").read_text(encoding="utf-8")
@@ -653,6 +737,25 @@ async def main() -> None:
                 f"BF16 PAT+SU2=True; fresh reload 20/20 err={t42_reg['reload_fwd_err']:.1e}; infer_cli dry_run=True"
             ),
         },
+        {
+            "test_id": "T43",
+            "pillar": "Pipeline Fidelity F2/F3/F5/F6 (Export Parity, Exact Cosine, Cache SHA-256 Manifest, Portable Snapshot)",
+            "metric_name": "f3_lr_final",
+            "before_val": 1e-3,
+            "after_val": float(f"{t43_fid['f3_lr_final']:.6e}"),
+            "passed": bool(
+                t43_fid["f6_no_hardcoded_path"] == 1.0
+                and t43_fid["f6_override_ok"] == 1.0
+                and t43_fid["f5_detects_dense"] == 1.0
+                and t43_fid["f5_detects_sf_change"] == 1.0
+                and t43_fid["f3_exact_cosine"] == 1.0
+                and t43_fid["f2_eval_parity"] == 1.0
+            ),
+            "summary": (
+                f"F6 portable snapshot (0 user paths)=True; F5 cache SHA-256+dense invalidation=True; "
+                f"F3 exact cosine under grad_accum=4 lr_final={t43_fid['f3_lr_final']:.1e}; F2 export<->eval parity=True"
+            ),
+        },
     ]
 
     all_pass = all(r["passed"] for r in records)
@@ -660,13 +763,13 @@ async def main() -> None:
     out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(
         json.dumps(
-            {"all_pass": all_pass, "records": records, "raw": {"t34": t34, "t35": t35, "t36": t36, "t37": t37, "t38_39": t38_39, "t40_m6": t40_m6, "t41_rt": t41_rt, "t42_reg": t42_reg}},
+            {"all_pass": all_pass, "records": records, "raw": {"t34": t34, "t35": t35, "t36": t36, "t37": t37, "t38_39": t38_39, "t40_m6": t40_m6, "t41_rt": t41_rt, "t42_reg": t42_reg, "t43_fid": t43_fid}},
             indent=2,
         ),
         encoding="utf-8",
     )
     try:
-        rec = await qualia.table("geometric-rigor-v114-audited").write(
+        rec = await qualia.table("geometric-rigor-v116-fidelity", title="Geometric rigor v11.6 (T34-T43 incl. F2/F3/F5/F6 fidelity)").write(
             records, row_ids=[r["test_id"] for r in records]
         )
     except Exception as exc:

@@ -10,19 +10,19 @@ Estado persistente fora da janela de contexto (para retomada limpa por qualquer 
   - **Ablação `+Norms/ShortConv` (`alpha_T` congelado):** `20/24` Margin-Gated (`8/8` Python) e recorde de feixe (**`SO(32) = 0,0583`**, **`O3 = 0,0562`**).
   - **Mutação de `45,81M` `alpha_T`:** menor `KL` (**`0,2270`**), mas degradou estrito para `18/24` (`code 6/8`) e `O3 = 0,0690`, provando causalmente a invariância MHE nas escalas 2-trit.
   - **Margin-Gated FP32 `lm_head` (`tau = 0,25`):** zerou **100% dos flips `BF16`** no WikiText-2 held-out (`167–187 -> 0`).
-- **Suíte de rigor formal v6–v11.4 (`T01–T42`, 42/42 PASS):**
+- **Suíte de rigor formal v6–v11.4 (`T01–T43`, 43/43 PASS):**
   - `v6` (`T01–T12`): D-LinOSS IMEX, Ames `R -> S^1`, POCS 3-bit, Hodge, ESL, EBM, EqProp, C1–C6.
   - `v7` (`T13–T18`): `Spin(3)~=SU(2)->SO(3)` + Schur `O(3)`, XY quântico vs. clássico, Manohar 2026 / Tierno, ponto fixo `int16` + ONN, Voltron 24L real.
   - `v8` (`T19–T23`): `PositiveOutputScale diag(s>0)`, Scale-Invariant CAGrad `K=2`, `Margin-Gated FP32`, OPQSpec.
   - `v9` (`T24–T28`): `ThermodynamicLearningTracker` (Ito–Dechant), `FisherNaturalPreconditioner` (Amari), Vu–Saito discreto, guarda MHE (Liu 2018), feixe Dirichlet ortogonal (Bodnar 2022).
   - `v10` (`T29–T33`): Half-Space MHE diferenciável (`-51,6%` deriva), Laplaciano Normalizado `Delta_F = D^{-1/2} L_F D^{-1/2}` (espectro `[0, 2]`), telemetria A100.
-  - `v11–v11.4` (`T34–T42`): `UnitaryPhaseLayerSO2` (PAT calibrado + SLM inclinação irracional nos ramos residuais `phase_op`/`phase_ffn`), módulo de produção `trainer/src/phase_holonomy_runtime.py` (`HolonomicSU2GaugeLayer` `SU(2)^{D/4}->SO(4)^{D/4}` + QGL `||log_min U||_HS`, `OrthogonalOAMModeBank` 7D, `GaugeInvariantVectorOAMMonitor`, `PhaseInterferenceIOBridge`), integração nos dois treinadores 24L e em `infer_voltron_ternary.py`, e auditoria adversarial (`T42` corrigindo warm-start `adapt_w2` + 11 módulos, cache `_cached_R` de `ButterflyGivensFrame`, bypass FFN não-ternário, `balanced_readout` complexo, acumulação FP32 em `_PATUnitPhaseSO2Fn` BF16, `lr` por grupo no `FisherNaturalPreconditioner` e CLI de inferência M6 + adaptadores).
+  - `v11–v11.4` (`T34–T43`): `UnitaryPhaseLayerSO2` (PAT calibrado + SLM inclinação irracional nos ramos residuais `phase_op`/`phase_ffn`), módulo de produção `trainer/src/phase_holonomy_runtime.py` (`HolonomicSU2GaugeLayer` `SU(2)^{D/4}->SO(4)^{D/4}` + QGL `||log_min U||_HS`, `OrthogonalOAMModeBank` 7D, `GaugeInvariantVectorOAMMonitor`, `PhaseInterferenceIOBridge`), integração nos dois treinadores 24L e em `infer_voltron_ternary.py`, e auditoria adversarial (`T42` corrigindo warm-start `adapt_w2` + 11 módulos, cache `_cached_R` de `ButterflyGivensFrame`, bypass FFN não-ternário, `balanced_readout` complexo, acumulação FP32 em `_PATUnitPhaseSO2Fn` BF16, `lr` por grupo no `FisherNaturalPreconditioner` e CLI de inferência M6 + adaptadores).
 - **Inferência E2E real validada na RTX 3050 4 GB (`infer_voltron_ternary.py --edge_cache`):** `M6` (`826 MB`, `H_2048` + `H_512` em `w2` via `load_sota_2trit_layers`) + campeão (`2,24 MB`, `144/144` tensores) + `voltron_11_edge_tensors_bf16.pt` (`1,05 GB`, sem `model.safetensors` de `3,98 GB`) + `Margin-Gated FP32 lm_head` rodou em **`1.354,7 MB` VRAM** (`12,15 s` load, `4,71 tok/s`) acertando `math_2_linear` (`x = 18`, 2/2 prompts verificáveis).
-- **Harness mecânico (`trainer/scripts/harness_gate.py`):** 6/6 gates aprovados (`42/42` testes `v6..v11`, `UTF-8` estrito, higiene `README.md`, parede de modelo `M6`, `--self-test` 4/4) com trace JSONL.
+- **Harness mecânico (`trainer/scripts/harness_gate.py`):** 6/6 gates aprovados (`43/43` testes `v6..v11`, `UTF-8` estrito, higiene `README.md`, parede de modelo `M6`, `--self-test` 4/4) com trace JSONL.
 
 ## Em andamento (`current`)
 
-- Base de código `v11.4` auditada adversariamente (`42/42` PASS) e pronta para campanha de treino 24L (GPU A100 ou CPU) com `--use_unitary_phase --use_holonomic_su2` ou evolução do teto `21/24 -> >= 22/24` via professor mais forte / RLVR.
+- Base de código `v11.4` auditada adversariamente (`43/43` PASS) e pronta para campanha de treino 24L (GPU A100 ou CPU) com `--use_unitary_phase --use_holonomic_su2` ou evolução do teto `21/24 -> >= 22/24` via professor mais forte / RLVR.
 
 ## Decisões vivas (`decisions`)
 

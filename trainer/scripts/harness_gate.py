@@ -6,7 +6,7 @@ Implements concrete, failure-paid Harness Engineering checks (Anthropic / OpenAI
   G3. Clean workspace wall (forbids leftover _tmp_*.py or *.preview.png artifacts).
   G4. Model integrity wall (prevents overwriting ~826 MB base checkpoint with ~0.9 MB adapter).
   G5. Code invariants wall (C1 Tikhonov polar, C2 C^inf Tequila, C4 no Hard-STE default, C6 Lie momentum).
-  G6. Real end-to-end verification suites v6 (12/12) + v7 (6/6) + v8 (5/5) + v9 (5/5) + v10 (5/5) + v11 (9/9) = 42/42 PASS with loud exit codes.
+  G6. Real end-to-end verification suites v6 (12/12) + v7 (6/6) + v8 (5/5) + v9 (5/5) + v10 (5/5) + v11 (10/10) = 43/43 PASS with loud exit codes.
   G7. Structured run trace appended to trainer/results/harness_trace.jsonl.
 
 Usage:

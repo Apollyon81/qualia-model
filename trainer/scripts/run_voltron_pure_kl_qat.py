@@ -180,7 +180,7 @@ def run_pure_kl_e2e_qp(
             {"params": aux_params, "lr": lr_aux, "weight_decay": 0.0},
         ]
     )
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(epochs * (N // grad_accum), 1), eta_min=1e-5)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(epochs * math.ceil(N / grad_accum), 1), eta_min=1e-5)
 
     torch.manual_seed(42)
     history = []
@@ -342,7 +342,7 @@ def run_pure_kl_cayley_hestia(
         ]
     )
     total_steps = epochs * N
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(total_steps // grad_accum, 1), eta_min=1e-5)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(math.ceil(total_steps / grad_accum), 1), eta_min=1e-5)
 
     torch.manual_seed(42)
     gstep = 0

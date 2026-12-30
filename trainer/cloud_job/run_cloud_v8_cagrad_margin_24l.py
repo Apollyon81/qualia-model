@@ -485,8 +485,12 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                 h = lyr(h, rope_cache=rope_va)
             hs = norm_head(h)
             ht = norm_head(h_val_bf16[i : i + 1].to(device=device, dtype=dtype))
-            ls = F.linear(hs, lm_w).float()
-            lt = F.linear(ht, lm_w).float()
+            if dtype == torch.bfloat16:
+                ls, _ = margin_gated_fp32_head_logits(hs, lm_w, margin_tau=0.25)
+                lt, _ = margin_gated_fp32_head_logits(ht, lm_w, margin_tau=0.25)
+            else:
+                ls = F.linear(hs, lm_w).float()
+                lt = F.linear(ht, lm_w).float()
             log_ps = F.log_softmax(ls[0], dim=-1)
             log_pt = F.log_softmax(lt[0], dim=-1)
             tot_kl += float((log_pt.exp() * (log_pt - log_ps)).sum().item())

@@ -81,11 +81,54 @@ class NoMmapSafetensorsReader:
         return out
 
 
-VOLTRON_SNAP_DEFAULT = (
-    r"C:\Users\Taiwue\.cache\huggingface\hub"
-    r"\models--Akahsizrr--voltron-1.1-mini\snapshots"
-    r"\a95570987729146ea7e5892ae817eba3e547cfbe"
-)
+def resolve_voltron_snapshot(override: Optional[str] = None) -> str:
+    """Resolve Voltron 1.1 Mini snapshot directory portably (zero hardcoded user paths).
+
+    Search order:
+      1. Explicit `override` path or `VOLTRON_SNAP_DIR` environment variable
+      2. Standard HuggingFace hub caches (`HF_HOME`, `~/.cache/huggingface/hub`, `~/hf_cache`)
+         preferring a snapshot with both `config.json` and `model.safetensors`, then any snapshot
+         with `config.json`
+      3. Repository-local fallback `trainer/voltron_src` if `config.json` is present
+    """
+    candidates: list[str] = []
+    for explicit in (override, os.environ.get("VOLTRON_SNAP_DIR")):
+        if explicit:
+            candidates.append(os.path.expanduser(explicit))
+
+    hf_roots: list[str] = []
+    if os.environ.get("HF_HUB_CACHE"):
+        hf_roots.append(os.path.expanduser(os.environ["HF_HUB_CACHE"]))
+    if os.environ.get("HF_HOME"):
+        hf_roots.append(os.path.join(os.path.expanduser(os.environ["HF_HOME"]), "hub"))
+    hf_roots.append(os.path.join(os.path.expanduser("~"), ".cache", "huggingface", "hub"))
+    hf_roots.append(os.path.expanduser("~/hf_cache"))
+
+    for root in hf_roots:
+        snap_root = os.path.join(root, "models--Akahsizrr--voltron-1.1-mini", "snapshots")
+        if os.path.isdir(snap_root):
+            snaps = sorted(
+                (os.path.join(snap_root, d) for d in os.listdir(snap_root)),
+                key=lambda p: os.path.getmtime(p) if os.path.exists(p) else 0.0,
+                reverse=True,
+            )
+            candidates.extend(snaps)
+
+    local_src = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "voltron_src"))
+    candidates.append(local_src)
+
+    # Pass 1: prefer full snapshot with model.safetensors + config.json
+    for cand in candidates:
+        if os.path.isfile(os.path.join(cand, "config.json")) and os.path.isfile(os.path.join(cand, "model.safetensors")):
+            return cand
+    # Pass 2: accept snapshot with config.json + tokenizer (works with --edge_cache)
+    for cand in candidates:
+        if os.path.isfile(os.path.join(cand, "config.json")):
+            return cand
+    return candidates[0] if candidates else local_src
+
+
+VOLTRON_SNAP_DEFAULT = resolve_voltron_snapshot()
 
 
 @dataclass

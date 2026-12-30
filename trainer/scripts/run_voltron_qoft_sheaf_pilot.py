@@ -330,7 +330,7 @@ def run_qoft_cayley_neumann_pilot(
     best_A = [p.detach().cpu().clone() for p in qoft_params]
 
     opt = torch.optim.AdamW(qoft_params, lr=lr_qoft, weight_decay=5e-2)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(epochs * (N // grad_accum), 1), eta_min=1e-5)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(epochs * math.ceil(N / grad_accum), 1), eta_min=1e-5)
 
     torch.manual_seed(42)
     history = []
