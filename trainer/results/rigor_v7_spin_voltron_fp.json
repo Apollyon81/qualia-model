@@ -44,7 +44,7 @@
       "before_val": 0.0121,
       "after_val": 0.0032,
       "passed": true,
-      "summary": "24L real snaps: Hodge ortho=2.3e-17, R-index SO32(2t)=0.4587 / SO64(2t)=0.4538, D_shear O2 1t=0.0121 -> 2t=0.0032, O3_diff 1t=0.0189 -> 2t=0.0049"
+      "summary": "24L real snaps: Hodge ortho=2.8e-17, R-index SO32(2t)=0.4587 / SO64(2t)=0.4538, D_shear O2 1t=0.0121 -> 2t=0.0032, O3_diff 1t=0.0189 -> 2t=0.0049"
     },
     {
       "test_id": "T18",
@@ -53,7 +53,7 @@
       "before_val": 0.000604,
       "after_val": 0.000603,
       "passed": true,
-      "summary": "CUDA=False, init=0.00101, legacy=0.00060 vs Lie-C1C6=0.00060 (+0.08%), ortho=4.2e-07, det=1.000000, t=871.5ms"
+      "summary": "CUDA=False, init=0.00101, legacy=0.00060 vs Lie-C1C6=0.00060 (+0.08%), ortho=4.2e-07, det=1.000000, t=957.5ms"
     }
   ],
   "raw": {
@@ -108,10 +108,10 @@
       "n_layers": 24.0,
       "t2_so64_hodge_r_index": 0.4538,
       "t2_so32_hodge_r_index": 0.4587,
-      "t2_so64_hodge_ortho_err": 2.269e-17,
+      "t2_so64_hodge_ortho_err": 2.8e-17,
       "t2_so32_d_shear_O2": 0.0032,
       "t2_so32_holonomy_diff_O3": 0.0049,
-      "t1_so64_hodge_r_index": 0.4531,
+      "t1_so64_hodge_r_index": 0.4535,
       "t1_so32_hodge_r_index": 0.4591,
       "t1_so32_d_shear_O2": 0.0121,
       "t1_so32_holonomy_diff_O3": 0.0189,
@@ -126,8 +126,8 @@
       "legacy_ortho_err": 4.172325134277344e-07,
       "lie_ortho_err": 4.172325134277344e-07,
       "lie_min_det": 0.9999997041101177,
-      "legacy_elapsed_ms": 890.7928999979049,
-      "lie_elapsed_ms": 871.5453000040725
+      "legacy_elapsed_ms": 985.2542000007816,
+      "lie_elapsed_ms": 957.4591999989934
     }
   }
 }

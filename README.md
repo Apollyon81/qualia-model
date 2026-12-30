@@ -59,7 +59,7 @@ Cada pilar combina um lado **linear** (exato, reversível, preserva normas e ân
 
 - **Margin-Gated FP32 `lm_head` (`tau = 0,25`):** eliminou **100% dos flips aritméticos BF16** no WikiText-2 held-out em todas as 4 corridas A100 (`167–187 -> 0`). As únicas 3 falhas do campeão `21/24` são exatamente as 3 falhas do próprio professor BF16 (`20/24`).
 
-### Suíte de rigor formal v6 + v7 + v8 + v9 + v10 + v11.2 (**43/43 testes falsificáveis aprovados**)
+### Suíte de rigor formal v6 + v7 + v8 + v9 + v10 + v11.2 + v11.7 (**49/49 testes falsificáveis aprovados**)
 
 - **v6 (`T01–T12`, 12/12 PASS):** D-LinOSS IMEX (`dt_k` variável, `E_f/E_0: 0,985 -> 0,0003`); Ames elimina *wrap-around* (`2 -> 0`) e *chattering* (`3 -> 1`); POCS 3-bit (`-91,0%` erro L2) + DPLL Tipo III (`0,0319 rad`); Hodge (`6,99e-17`) + contraexemplo OAM; Epistemic Speed Limit (`1,03e-6`); EBM (`-77,6%` `W_ex`); EqProp (`9,18e-9`); polar Tikhonov **C1** (`479.000x`); lente `Para`/RDC **C2** (`7,12e-9`); HESTIA **C4** (`-59,7%`); Lloyd-Max **C5**; Lie-Muon **C6**.
 - **v7 (`T13–T18`, 6/6 PASS):** recobrimento `Spin(3) ~= SU(2) -> SO(3)` (`3,4e-16`) e Schur `O(3)` (`1,9e-16`); cadeia XY quântica de Pauli (`2,8e-14`); cota de Tierno de Manohar 2026 (`-26,2%`, `130,1x`/`3,72x` sobre spikes); ponto fixo `int16` bit-exato (D-LinOSS, Ames, ONN 5-bit); Voltron 24L real (Hodge `7,0e-17`, `O2/O3` `3,8x` menores em 2-trit, Lie-Muon `L17->L23`).
@@ -68,6 +68,7 @@ Cada pilar combina um lado **linear** (exato, reversível, preserva normas e ân
 - **v10 (`T29–T33`, 5/5 PASS):** Half-Space MHE diferenciável (`arXiv:1805.09298v4`, corta deriva angular de `alpha_T` em **`-51,6%`**); Laplaciano Normalizado `Delta_F = D^{-1/2} L_F D^{-1/2}` (Bodnar Def. 2, simetria `0,0`, espectro `[-8,9e-16, 2,0000]` nos 8 checkpoints densos); contrato 24L sem quebra + wiring A100.
 - **v11.2 (`T34–T43`, 10/10 PASS):** Rayleigh–Sommerfeld + PAT 4-bit não-linear ruidoso (**`-94,9%`** MSE vs. *in silico*, `ortho = 4,2e-16`) + SLM irracional (**`41,8x`**) + PDNN 5 tarefas (`min_corr = 0,919`); PSI 30 dB + Zernike ordem 6 (`0,0288 rad`), QPI *wrapping* (`0,909`), 2D `H_1` misto via Adam (`0,0332 rad`); gauge `A -> A + grad(chi)` (`1,351 -> 4,4e-16`), lei `R(z)` em 5 planos (`6,4e-9`) e catástrofe `N=4>6>12`; homotopia 4D `gap = 2,00` + 3 portas `SU(2)` sob QGL (`0,999999`, fragilidade `0,0936`); treino real 25 passos 24L (`-85,7%` perda, 0 quebra); prova dupla de segurança (`|Ux|^2` bloqueado + ramos residuais `6,8x` mais seguros); e treino PAT real em pesos **M6 `D=2048`** (`step0 = 0`, `-16,6%` em 5 passos, `M6_delta = 0`, `reload = 0`).
 
+- **v11.7 (`T44–T49`, 6/6 PASS):** True Fisher 1-amostra imparcial `O(1)` (`0,0541` vs. `0,5087` Empirical Fisher e `0,6151` `|g|`) + anisotropia SGD (`0,7085` vs. `0,0868`); `Nash-MTL` exato (`res 1,1e-15`, `cos = 1,0`, `-53,9%` em `f2` vs. `-33,6%` `CAGrad-SI`); Laplaciano de Feixe 2-hop graus exatos (`[-0,0, 1,780]`, plano `dim H^0 = 8` vs. torcido `0`) + `so_matrix_log` (`1,85e-16` vs. `22,3%` `skew`); plaquetas Wilczek–Zee `SU(2)` QGL `LHS <= RHS` (`20/20`, gauge `4,0e-15`); auditoria QuIP# em **25 matrizes reais M6** (`RHT` corta pico `mu_W` de `30,10 -> 5,74`, **`5,24x`**, gap *rate-distortion* `+3,96 dB`); MHE Monte Carlo (`95,02%` vs. `3,12%` `linspace`) + `BOFT n_factors=2` (`4,18x` menor MSE) + dry-run 24L `nash + true_fisher` (`reload = 0,0`).
 ---
 
 ## Fontes formais validadas (auditadas no texto integral)
@@ -80,8 +81,9 @@ Cada pilar combina um lado **linear** (exato, reversível, preserva normas e ân
 | **Pontes Termodinâmica, MHE e Feixes (`v9–v10`)** | Ito et al. (`2512.22890v1`, `2209.00527v9`); Amari, Karakida & Oizumi (`1808.07172v1`); Vu & Saito (*PRX* **13**:011013, `2206.02684`); Weiyang Liu et al. Half-Space MHE (`1805.09298v4`); Bodnar et al. (`2202.04579` Def. 2) | Decomposição pitagórica *excess/housekeeping*, True Fisher NG, limite discreto `Sigma*M >= W_1^2`, guarda diferenciável Half-Space MHE (`-51,6%` deriva) e `Delta_F = D^{-1/2} L_F D^{-1/2}` (espectro `[0, 2]`) |
 | **Fase Difrativa, SLM, PAT e Leitura I/O (`v11`)** | Huang et al. (`2212.09975`); Tian et al. PDNN (`2601.17742`); Mengu & Ozcan QPI (`2201.08964`); Qiu et al. DON (`2212.11278v3`); Bhattacharya, Petz & Tutsch PSI/SLM (`2506.10602`); Harrison et al. Irrational Slopes (`2211.10311`); Wright et al. PAT (*Nature* 2022, `2104.13386`); Razo-López et al. Spatiotemporal (`2608.26445v1`) | `UnitaryPhaseLayerSO2` nos ramos residuais (`phase_op`/`phase_ffn`), ganho `41,8x` por inclinação irracional, PAT com gêmeo calibrado (`-94,9%` MSE), PDNN 5 tarefas, PSI + Zernike ordem 6, QPI *wrapping*, 2D `H_1` por intensidade e detecção balanceada |
 | **OAM Vetorial e Transição `Z_2 ->` Holonomia Contínua (`v11`)** | Maliutina et al. (`2610.40523v1`); Bahl et al. *R-index* (`2508.12973v1`); Liu et al. Catastrophe (`2402.08167v1`); Zanardi & Rasetti (`quant-ph/9904011`); `1212.1782v1`; Zhang–Sjöqvist–Tong (*Phys. Rep.* 2023, `2110.03602`); Liang–Xue (`2306.16667`); Impens & Guéry-Odelin QGL (`2605.28754v1`); Paolo Zanardi (`2609.28662`) | OAM vetorial gauge-invariante (`4,4e-16`), lei `R(z)` (`6,4e-9`), catástrofe `N=4>6>12`, homotopia 4D `gap = 2,00` (`F=0 -> I`), limite QGL `||log_min U||_HS <= int ||F||_HS dS` e tradeoff rigidez `Z_2` vs. portas `SU(2)` otimizáveis (`0,999999`) |
+| **Hardening Formal dos 6 Pilares (`v11.7`, 25 fontes canônicas)** | Kunstner (`1905.12558v3`); Martens (`1412.1193`); Chaudhari–Soatto (`1710.11029v2`); Wolpert (`1905.05669`); Seifert (`1205.4176`); Navon `Nash-MTL` (`2202.01017v2`); Yu `PCGrad` (`2001.06782v4`); Momeni (`2304.12925`); Hansen & Ghrist (`1808.01513v2`, `1908.05372`); Singer & Wu (`1102.0075`); Cockett `RDC` (`1910.07065v1`); Bolte–Pauwels (`2202.13744`); Simon (`PRL 51:2167`, 1983); Berry (`1984`); Wilczek–Zee (`PRL 52:2111`, 1984); Arjovsky (`1511.06464`); Trabelsi (`1705.09792`); Chee `QuIP` (`2307.13304`); Tseng `QuIP#`/`QTIP` (`2402.04396`, `2406.11235`); Ashkboos `QuaRot` (`2404.00456`); Lybrand–Saab (`2010.15979`); Edelman (`physics/9806030`); Qiu `OFT` (`2306.07280`); Liu `BOFT` (`2311.06243v2`) | True Fisher 1-amostra, anisotropia SGD, `Nash-MTL`/`PCGrad`, feixe 2-hop `H^1 != 0` + `so_matrix_log`, QGL completo `LHS <= RHS`, auditoria QuIP# RHT (`5,24x` no M6 real), MHE Monte Carlo e `BOFT` multi-fator |
 
-O registro técnico completo com todas as derivações, matrizes de não-quebra e figuras está em [`docs/plano-geometrico-revisado.md`](docs/plano-geometrico-revisado.md) (Seções 1–8.9).
+O registro técnico completo com todas as derivações, matrizes de não-quebra e figuras está em [`docs/plano-geometrico-revisado.md`](docs/plano-geometrico-revisado.md) (Seções 1–8.10).
 
 ---
 
@@ -92,7 +94,7 @@ qualia-model/
 ├── README.md
 ├── AGENTS.md                                # contrato, mapa, paredes e 3 exits (Harness Engineering)
 ├── PROGRESS.md                              # estado vivo fora da janela de contexto
-├── docs/plano-geometrico-revisado.md        # plano canônico v5-v11.2 (Seções 1-8.9)
+├── docs/plano-geometrico-revisado.md        # plano canônico v5-v11.7 (Seções 1-8.10)
 ├── figures/                                 # gráficos PNG/SVG da campanha (v5, v6, v7 e v8 A100)
 ├── model/                                   # voltron_v8_a100_champion_24l_adapter.pt (2,24 MB versionado); base M6 (826 MB) local
 └── trainer/
@@ -102,7 +104,8 @@ qualia-model/
     │   ├── voltron_geometric_qat.py         # Cayley + HESTIA + Tequila C^inf Boltzmann (C2)
     │   ├── voltron_v5_geometric.py          # C1/C3/C6, PosScale, CAGrad, MarginGate, ThermoTracker, FisherNG, Half-Space MHE, Delta_F, UnitaryPhaseLayerSO2 (PAT+SLM)
     │   ├── phase_holonomy_runtime.py        # HolonomicSU2GaugeLayer (SU(2)->SO(4)+QGL), OrthogonalOAMModeBank 7D, GaugeInvariantVectorOAMMonitor, PhaseInterferenceIOBridge
-    │   └── categorical_phase_hybrid.py      # verificadores formais v6-v11.2 (D-LinOSS, Ames, OAM gauge-invariante, PSI/H1, QGL Z2->SU(2), não-quebra 24L)
+    │   ├── formal_rigor_v117.py             # hardening v11.7: True Fisher 1-sample, SGD anisotropy, Nash-MTL/PCGrad, 2-hop H^1 + so_matrix_log, plaquette QGL, QuIP# RHT
+    │   └── categorical_phase_hybrid.py      # verificadores formais v6-v11.7 (D-LinOSS, Ames, OAM gauge-invariante, PSI/H1, QGL Z2->SU(2), não-quebra 24L)
     ├── scripts/
     │   ├── validate_unified_rigor_v6.py            # T01-T12 (12/12 PASS)
     │   ├── validate_spin_and_limitations_v7.py     # T13-T18 (6/6 PASS)
@@ -110,7 +113,8 @@ qualia-model/
     │   ├── validate_v9_pillar_bridges.py           # T24-T28 (5/5 PASS)
     │   ├── validate_v10_source_audit_nonbreaking.py # T29-T33 (5/5 PASS)
     │   ├── validate_v11_phase_holonomy_pat.py      # T34-T43 (10/10 PASS, M6 D=2048 + phase_holonomy_runtime.py + regressões BF16/reload)
-    │   └── harness_gate.py                         # gate mecânico (6 gates, 43/43 testes, self-test, trace JSONL)
+    │   ├── validate_v117_formal_hardening.py       # T44-T49 (6/6 PASS, True Fisher, Nash-MTL, 2-hop H^1, QGL plaquetas, QuIP# M6 real, MHE MC/BOFT)
+    │   └── harness_gate.py                         # gate mecânico (6 gates, 49/49 testes, self-test, trace JSONL)
     ├── cloud_job/
     │   ├── run_cloud_v5_opd_sheaf_qoft.py          # campanha v5 L4
     │   ├── run_cloud_v8_cagrad_margin_24l.py       # treino 24L CPU/GPU (diag(s>0)+CAGrad+FisherNG+UnitaryPhase PAT)
@@ -122,23 +126,23 @@ qualia-model/
 
 ## Como reproduzir
 
-### 1. Validação completa de rigor formal v6–v11.2 (**43/43 testes**, CPU/GPU)
+### 1. Validação completa de rigor formal v6–v11.7 (**49/49 testes**, CPU/GPU)
 
 ```bash
-python trainer/scripts/harness_gate.py               # 6 gates + v6..v11 = 43/43 PASS
+python trainer/scripts/harness_gate.py               # 6 gates + v6..v11.7 = 49/49 PASS
 python trainer/scripts/harness_gate.py --self-test   # prova que os sensores falham alto (exit 1)
 python trainer/cloud_job/run_cloud_v8_cagrad_margin_24l.py --dry_run  # smoke 24L + save/reload PAT+SU(2) (< 2 s)
 python trainer/scripts/infer_voltron_ternary.py --dry_run             # smoke inferência M6 + adaptador + Margin-Gated FP32
 ```
 
-### 2. Treino 24 camadas completo em CPU ou GPU (`v8–v11.2`)
+### 2. Treino 24 camadas completo em CPU ou GPU (`v8–v11.7`)
 
 ```bash
 cd trainer
 python run_with_qualia_compat.py cloud_job/run_cloud_v8_cagrad_margin_24l.py \
   --device cuda --m6_ckpt ../model/voltron_m6_g32_packed.pt \
   --init_adapter ../model/voltron_v8_a100_champion_24l_adapter.pt \
-  --use_positive_output_scale --use_fisher_ng --cagrad_c 0.5 --lambda_cos 0.30 \
+  --use_positive_output_scale --use_fisher_ng --use_true_fisher_1sample --mtl_method nash --lambda_cos 0.30 \
   --use_unitary_phase --phase_bits 4 --phase_subpixels 16 --use_holonomic_su2 \
   --epochs 2 --lr 6e-4 --grad_accum 4 \
   --save_adapter ../model/voltron_v11_24l_adapter.pt

@@ -140,6 +140,26 @@ class HolonomicSU2GaugeLayer(nn.Module):
     def identity_deviation(self) -> float:
         return self.qgl_holonomy_norm()
 
+    @torch.no_grad()
+    def wilczek_zee_plaquette_qgl_audit(
+        self,
+        grid_n: int = 4,
+        field_strength: float = 1.0,
+        seed: int = 0,
+    ) -> dict[str, float]:
+        """Audit BOTH sides of the Impens & Guery-Odelin QGL (arXiv:2605.28754v1 Eqs. 4-5)
+        ||log_min U(C)||_HS <= sum_plaq ||log_min W_plaq||_HS + exact local SU(2) gauge
+        invariance using this layer's su(2) generators as discrete link connections.
+        """
+        from src.formal_rigor_v117 import compute_wilczek_zee_plaquette_qgl
+
+        return compute_wilczek_zee_plaquette_qgl(
+            grid_n=grid_n,
+            field_strength=field_strength,
+            seed=seed,
+            su2_generators=self.su2_vec,
+        )
+
 
 # ---------------------------------------------------------------------------
 # 2. High-Dimensional Orthogonal OAM State Space & Gauge-Invariant Vector OAM

@@ -6,7 +6,7 @@ Implements concrete, failure-paid Harness Engineering checks (Anthropic / OpenAI
   G3. Clean workspace wall (forbids leftover _tmp_*.py or *.preview.png artifacts).
   G4. Model integrity wall (prevents overwriting ~826 MB base checkpoint with ~0.9 MB adapter).
   G5. Code invariants wall (C1 Tikhonov polar, C2 C^inf Tequila, C4 no Hard-STE default, C6 Lie momentum).
-  G6. Real end-to-end verification suites v6 (12/12) + v7 (6/6) + v8 (5/5) + v9 (5/5) + v10 (5/5) + v11 (10/10) = 43/43 PASS with loud exit codes.
+  G6. Real end-to-end verification suites v6 (12/12) + v7 (6/6) + v8 (5/5) + v9 (5/5) + v10 (5/5) + v11 (10/10) + v11.7 (6/6) = 49/49 PASS with loud exit codes.
   G7. Structured run trace appended to trainer/results/harness_trace.jsonl.
 
 Usage:
@@ -141,9 +141,28 @@ def check_code_invariants(src_dir: Path) -> tuple[bool, str]:
         "class OrthogonalOAMModeBank",
         "class GaugeInvariantVectorOAMMonitor",
         "class PhaseInterferenceIOBridge",
+        "def wilczek_zee_plaquette_qgl_audit",
     ):
         if sym_p not in phr:
-            failures.append(f"v11.3: phase_holonomy_runtime.py missing {sym_p}")
+            failures.append(f"v11.3/v11.7: phase_holonomy_runtime.py missing {sym_p}")
+    fr117_path = src_dir / "formal_rigor_v117.py"
+    if not fr117_path.exists():
+        failures.append("v11.7: missing trainer/src/formal_rigor_v117.py")
+    else:
+        fr117 = fr117_path.read_text(encoding="utf-8")
+        for sym_117 in (
+            "def estimate_true_fisher_diag_1sample",
+            "def estimate_true_fisher_diag_from_hidden",
+            "def compute_sgd_noise_anisotropy",
+            "def nash_mtl_combine",
+            "def pcgrad_combine",
+            "def build_simplicial_sheaf_laplacian_2hop",
+            "def so_matrix_log",
+            "def compute_wilczek_zee_plaquette_qgl",
+            "def audit_quip_incoherence_and_rd",
+        ):
+            if sym_117 not in fr117:
+                failures.append(f"v11.7: formal_rigor_v117.py missing {sym_117}")
     for sym in (
         "class DissipativeOscillatorIMEX",
         "class HybridTernaryPhaseSynapse",
@@ -172,7 +191,7 @@ def check_code_invariants(src_dir: Path) -> tuple[bool, str]:
 
     if failures:
         return False, "; ".join(failures)
-    return True, "All C1-C6 + formal v6/v7/v8/v9/v10/v11 symbols verified"
+    return True, "All C1-C6 + formal v6/v7/v8/v9/v10/v11/v11.7 symbols verified"
 
 
 def check_validation_suites(trainer_root: Path) -> tuple[bool, str]:
@@ -182,8 +201,9 @@ def check_validation_suites(trainer_root: Path) -> tuple[bool, str]:
     v9 = trainer_root / "scripts" / "validate_v9_pillar_bridges.py"
     v10 = trainer_root / "scripts" / "validate_v10_source_audit_nonbreaking.py"
     v11 = trainer_root / "scripts" / "validate_v11_phase_holonomy_pat.py"
+    v117 = trainer_root / "scripts" / "validate_v117_formal_hardening.py"
     results: list[str] = []
-    for label, script in (("v6", v6), ("v7", v7), ("v8", v8), ("v9", v9), ("v10", v10), ("v11", v11)):
+    for label, script in (("v6", v6), ("v7", v7), ("v8", v8), ("v9", v9), ("v10", v10), ("v11", v11), ("v11.7", v117)):
         t0 = time.perf_counter()
         proc = subprocess.run(
             [sys.executable, str(script)],
@@ -257,7 +277,7 @@ def main() -> int:
         ("G5_code_invariants", check_code_invariants(TRAINER_ROOT / "src")),
     ]
     if not args.fast:
-        gates.append(("G6_suites_v6_v7_v8_v9_v10_v11", check_validation_suites(TRAINER_ROOT)))
+        gates.append(("G6_suites_v6_to_v117", check_validation_suites(TRAINER_ROOT)))
 
     all_ok = all(ok for _, (ok, _) in gates)
     elapsed_s = round(time.perf_counter() - t0, 2)

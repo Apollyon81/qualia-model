@@ -40,12 +40,14 @@ from cloud_job.run_cloud_v5_opd_sheaf_qoft import resolve_clean_bf16_snapshot, s
 from cloud_job.run_cloud_v8_cagrad_margin_24l import (
     SHEAF_CKPT_LAYERS,
     _assign_flat_grad,
+    _combine_2task_grads,
     _flatten_grads,
     _safe_save_adapter,
     check_joint_promotion_gate,
 )
 from scripts.run_voltron_geometric_qat import load_sota_2trit_layers, save_sota_2trit_layers
 from src.balanced_ternary_2trit import BalancedTernary2TritLinear
+from src.formal_rigor_v117 import estimate_true_fisher_diag_from_hidden
 from src.rotations_ternary import _get_2bit_luts
 from src.eval_suite import get_expanded_capability_tasks
 from src.voltron_eval_engine import HybridResidentRunner, run_capability_benchmark
@@ -995,6 +997,9 @@ async def run_experiment(args: argparse.Namespace) -> dict:
     # Preallocate per-group gradient accumulators on A100 GPU
     acc_gt = {name: torch.zeros(sum(p.numel() for p in pl), device=device, dtype=torch.float32) for name, pl in cagrad_groups}
     acc_gs = {name: torch.zeros(sum(p.numel() for p in pl), device=device, dtype=torch.float32) for name, pl in cagrad_groups}
+    use_tf_1s = bool(getattr(args, "use_true_fisher_1sample", False))
+    acc_tf_map = {id(p): torch.zeros(p.shape, device=device, dtype=torch.float32) for p in trainable_params} if use_tf_1s else None
+    micro_gt_buf: list[torch.Tensor] = []
 
     opt_step = 0
     history = []
@@ -1051,7 +1056,9 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                         if isinstance(mod, BalancedTernary2TritLinear) and hasattr(mod, "delta_log_alpha"):
                             w_cur = mod.dequantize(torch.float32)
                             w_ref = (mod._n_val_i8.float() * mod._alpha0_T.T.unsqueeze(-1)).reshape(mod.out_features, mod.in_features)
-                            ml, _ = compute_hyperspherical_energy_loss(w_cur, w_ref, s=2.0, half_space=True, max_neurons=64)
+                            ml, _ = compute_hyperspherical_energy_loss(
+                                w_cur, w_ref, s=2.0, half_space=True, max_neurons=128, sample_mode="random"
+                            )
                             mhe_terms.append(ml)
                             break
                 if mhe_terms:
@@ -1061,19 +1068,34 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                 print(f"[WARN] Non-finite loss at ep={ep+1} bi={bi}: task={loss_task.item()} sheaf={loss_sheaf.item()}", flush=True)
                 continue
 
-            gt_list = torch.autograd.grad(loss_task, trainable_params, retain_graph=(args.lambda_sheaf > 0), allow_unused=True)
-            if args.lambda_sheaf > 0.0:
-                gs_list = torch.autograd.grad(float(args.lambda_sheaf) * loss_sheaf, trainable_params, allow_unused=True)
+            need_sheaf = float(args.lambda_sheaf) > 0.0
+            gt_list = torch.autograd.grad(
+                loss_task, trainable_params, retain_graph=(need_sheaf or use_tf_1s), allow_unused=True
+            )
+            if need_sheaf:
+                gs_list = torch.autograd.grad(
+                    float(args.lambda_sheaf) * loss_sheaf, trainable_params, retain_graph=use_tf_1s, allow_unused=True
+                )
             else:
                 gs_list = [None] * len(trainable_params)
+            if use_tf_1s and acc_tf_map is not None:
+                tf_cur = estimate_true_fisher_diag_from_hidden(
+                    h_f, norm_head, lm_w, trainable_params, temperature=1.0, chunk=32, retain_graph=False
+                )
+                for p, t_c in zip(trainable_params, tf_cur):
+                    acc_tf_map[id(p)].add_(t_c)
 
             # Accumulate flat gradients per parameter group
             off_p = 0
+            micro_parts = []
             for gname, plist in cagrad_groups:
                 k = len(plist)
-                acc_gt[gname].add_(_flatten_grads(plist, gt_list[off_p : off_p + k]))
+                gt_g = _flatten_grads(plist, gt_list[off_p : off_p + k])
+                acc_gt[gname].add_(gt_g)
                 acc_gs[gname].add_(_flatten_grads(plist, gs_list[off_p : off_p + k]))
+                micro_parts.append(gt_g.detach().cpu())
                 off_p += k
+            micro_gt_buf.append(torch.cat(micro_parts, dim=0))
 
             acc_n += 1
             acc_lt += m["loss_task"]
@@ -1093,12 +1115,23 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                 opt.zero_grad(set_to_none=True)
                 step_conf = 0.0
                 flat_gt_all = torch.cat([acc_gt[gname] / acc_n for gname, _ in cagrad_groups], dim=0)
-                thermo_tracker.begin_step(trainable_params, grad_free_energy=flat_gt_all)
+                tf_flat_all = (
+                    torch.cat([acc_tf_map[id(p)].reshape(-1) / acc_n for p in trainable_params], dim=0)
+                    if (use_tf_1s and acc_tf_map is not None)
+                    else None
+                )
+                thermo_tracker.begin_step(
+                    trainable_params,
+                    grad_free_energy=flat_gt_all,
+                    true_fisher_diag=tf_flat_all,
+                    micro_grads=micro_gt_buf,
+                )
+                mtl_method = str(getattr(args, "mtl_method", "cagrad"))
                 for gname, plist in cagrad_groups:
                     gt_m = acc_gt[gname] / acc_n
                     gs_m = acc_gs[gname] / acc_n
-                    if args.cagrad_c > 0.0 and args.lambda_sheaf > 0.0 and gs_m.norm().item() > 1e-12:
-                        d_comb, cinfo = cagrad_2task_combine(gt_m, gs_m, c=float(args.cagrad_c))
+                    if (mtl_method != "cagrad" or args.cagrad_c > 0.0) and args.lambda_sheaf > 0.0 and gs_m.norm().item() > 1e-12:
+                        d_comb, cinfo = _combine_2task_grads(gt_m, gs_m, mtl_method=mtl_method, cagrad_c=float(args.cagrad_c))
                         step_conf += float(cinfo["conflict"])
                     else:
                         d_comb = gt_m + gs_m
@@ -1108,7 +1141,16 @@ async def run_experiment(args: argparse.Namespace) -> dict:
 
                 if fisher_precond is not None:
                     for pg in opt.param_groups:
-                        fisher_precond.precondition_grads(pg["params"], lr=float(pg["lr"]))
+                        pg_tf = (
+                            [acc_tf_map[id(p)] / acc_n for p in pg["params"]]
+                            if (use_tf_1s and acc_tf_map is not None)
+                            else None
+                        )
+                        fisher_precond.precondition_grads(pg["params"], lr=float(pg["lr"]), true_fisher_diag=pg_tf)
+                if acc_tf_map is not None:
+                    for t_acc in acc_tf_map.values():
+                        t_acc.zero_()
+                micro_gt_buf.clear()
                 torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
                 opt.step()
                 sched.step()
@@ -1330,6 +1372,8 @@ def main() -> int:
     ap.add_argument("--train_norms_conv", action="store_true")
     ap.add_argument("--grad_ckpt", action="store_true")
     ap.add_argument("--cagrad_c", type=float, default=0.5)
+    ap.add_argument("--mtl_method", type=str, default="cagrad", choices=["cagrad", "nash", "pcgrad"], help="2-objective gradient combiner (cagrad, nash, or pcgrad)")
+    ap.add_argument("--use_true_fisher_1sample", action="store_true", help="Use unbiased O(1) 1-sample True Fisher estimator (Kunstner 1905.12558 App. B Eq. 38)")
     ap.add_argument("--lambda_sheaf", type=float, default=0.25)
     ap.add_argument("--lambda_h", type=float, default=0.25)
     ap.add_argument("--lambda_cos", type=float, default=0.30)

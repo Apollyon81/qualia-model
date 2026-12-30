@@ -32,6 +32,15 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from src.balanced_ternary_2trit import BalancedTernary2TritLinear
+from src.formal_rigor_v117 import (
+    build_simplicial_sheaf_laplacian_2hop,
+    compute_sgd_noise_anisotropy,
+    estimate_true_fisher_diag_1sample,
+    estimate_true_fisher_diag_from_hidden,
+    nash_mtl_combine,
+    pcgrad_combine,
+    so_matrix_log,
+)
 from src.phase_holonomy_runtime import (
     GaugeInvariantVectorOAMMonitor,
     HolonomicSU2GaugeLayer,
@@ -272,16 +281,21 @@ class ButterflyGivensFrame(nn.Module):
     parameters than dense SO(64) blocks (only 6 * (d/2) angles for b=64).
     """
 
-    def __init__(self, dim: int, block_size: int = 64):
+    def __init__(self, dim: int, block_size: int = 64, n_factors: int = 1):
         super().__init__()
         assert dim % block_size == 0
         assert (block_size & (block_size - 1)) == 0, "block_size must be a power of 2"
+        assert int(n_factors) >= 1, f"n_factors must be >= 1, got {n_factors}"
         self.dim = dim
         self.block_size = block_size
         self.n_blocks = dim // block_size
         self.n_stages = int(math.log2(block_size))
-        # Initialize all Givens angles theta = 0 -> exact identity I at step 0!
-        self.thetas = nn.Parameter(torch.zeros(self.n_stages, self.n_blocks, block_size // 2, dtype=torch.float32))
+        self.n_factors = int(n_factors)
+        # Keep exact [n_stages, n_blocks, b//2] shape when n_factors==1 for 100% checkpoint compatibility;
+        # BOFT multi-factor (Liu et al., arXiv:2311.06243) stacks n_factors * n_stages sequential stages.
+        self.thetas = nn.Parameter(
+            torch.zeros(self.n_factors * self.n_stages, self.n_blocks, block_size // 2, dtype=torch.float32)
+        )
         self.register_buffer("_cached_R", None, persistent=False)
 
     @torch.no_grad()
@@ -298,19 +312,22 @@ class ButterflyGivensFrame(nn.Module):
         orig_shape = x.shape
         y = x.reshape(-1, self.n_blocks, self.block_size)
         T_flat = y.shape[0]
-        for s in range(self.n_stages):
-            stride = 1 << s
-            n_groups = self.block_size // (2 * stride)
-            # Reshape into [T, K, n_groups, 2, stride]
-            yg = y.reshape(T_flat, self.n_blocks, n_groups, 2, stride)
-            a = yg[:, :, :, 0, :]
-            b = yg[:, :, :, 1, :]
-            th = self.thetas[s].reshape(1, self.n_blocks, n_groups, stride).to(device=x.device, dtype=x.dtype)
-            c = torch.cos(th)
-            sn = torch.sin(th)
-            a_new = c * a - sn * b
-            b_new = sn * a + c * b
-            y = torch.stack([a_new, b_new], dim=3).reshape(T_flat, self.n_blocks, self.block_size)
+        n_factors = getattr(self, "n_factors", 1)
+        for fac in range(n_factors):
+            for s in range(self.n_stages):
+                stride = 1 << s
+                n_groups = self.block_size // (2 * stride)
+                # Reshape into [T, K, n_groups, 2, stride]
+                yg = y.reshape(T_flat, self.n_blocks, n_groups, 2, stride)
+                a = yg[:, :, :, 0, :]
+                b = yg[:, :, :, 1, :]
+                th_idx = fac * self.n_stages + s
+                th = self.thetas[th_idx].reshape(1, self.n_blocks, n_groups, stride).to(device=x.device, dtype=x.dtype)
+                c = torch.cos(th)
+                sn = torch.sin(th)
+                a_new = c * a - sn * b
+                b_new = sn * a + c * b
+                y = torch.stack([a_new, b_new], dim=3).reshape(T_flat, self.n_blocks, self.block_size)
         return y.reshape(orig_shape)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -1207,13 +1224,13 @@ def audit_so_sheaf_coherence_v5(
                 B2[l, l] = +1.0
                 B2[l + 1, l] = +1.0
                 B2[e2_idx, l] = -1.0
-            # Lie-algebra transport displacement 1-cochain omega_e = skew(R_stu @ R_ref^T) in so(k)
+            # Exact Lie-algebra transport displacement 1-cochain omega_e = log(R_stu @ R_ref^T) in so(k)
             tri_i, tri_j = torch.triu_indices(k, k, offset=1)
             omega_rows = []
             for R_s, R_r in list(zip(R_stu_list, R_ref_list)) + list(zip(R_stu_2_list, R_ref_2_list)):
                 D_rot = R_s.double() @ R_r.double().T
-                skew_D = 0.5 * (D_rot - D_rot.T)
-                omega_rows.append(skew_D[tri_i, tri_j])
+                log_D = so_matrix_log(D_rot)
+                omega_rows.append(log_D[tri_i, tri_j])
             omega_mat = torch.stack(omega_rows, dim=0)  # [n_edges_tot, k*(k-1)/2]
             hodge = discrete_hodge_decomposition(B1, B2, omega_mat)
             hodge_r_index = hodge.r_index
@@ -1287,6 +1304,8 @@ class ThermodynamicLearningTracker:
         self.total_excess_action: float = 0.0
         self.total_housekeeping_action: float = 0.0
         self.steps: int = 0
+        self.last_metric_mode: str = "fallback_abs_grad"
+        self.last_sgd_anisotropy: dict[str, float] = {}
         self.history: list[dict[str, float]] = []
 
     def _flat_params(self, params: list[nn.Parameter]) -> torch.Tensor:
@@ -1306,14 +1325,19 @@ class ThermodynamicLearningTracker:
         params: list[nn.Parameter],
         grad_free_energy: Optional[torch.Tensor] = None,
         true_fisher_diag: Optional[torch.Tensor] = None,
+        micro_grads: Optional[list[torch.Tensor]] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Record pre-step theta and update Fisher metric G_t (exact true Fisher if given, else RMS proxy)."""
+        """Record pre-step theta and update Fisher metric G_t (exact true Fisher if given, else explicit fallback)."""
         theta_now = self._flat_params(params)
         g_now = grad_free_energy.detach().float().reshape(-1) if grad_free_energy is not None else self._flat_grads(params)
         if true_fisher_diag is not None:
             f_now = true_fisher_diag.detach().float().reshape(-1).to(device=theta_now.device)
+            self.last_metric_mode = "true_fisher"
         else:
             f_now = g_now.abs()
+            self.last_metric_mode = "fallback_abs_grad"
+        if micro_grads is not None and len(micro_grads) >= 2:
+            self.last_sgd_anisotropy = compute_sgd_noise_anisotropy(micro_grads)
         if self.fisher_ema is None or self.fisher_ema.shape != f_now.shape:
             self.fisher_ema = f_now.clone()
             self.theta_start = theta_now.clone()
@@ -1389,6 +1413,8 @@ class ThermodynamicLearningTracker:
             "df_actual": df_actual,
             "entropy_ratio_s_over_t": ent_ratio,
             "direction_ok": float(direction_ok),
+            "fisher_metric_mode": self.last_metric_mode,
+            "sgd_noise_eff_rank_ratio": float(self.last_sgd_anisotropy.get("eff_rank_ratio", 1.0)),
         }
         self.history.append(rec)
         return rec
@@ -1419,12 +1445,14 @@ class FisherNaturalPreconditioner:
     ) -> dict[str, float]:
         ds_sq = 0.0
         nat_grads: list[tuple[nn.Parameter, torch.Tensor]] = []
+        used_true_fisher = False
         for idx, p in enumerate(params):
             if p.grad is None:
                 continue
             gf = p.grad.detach().float()
             pid = id(p)
             if true_fisher_diag is not None and idx < len(true_fisher_diag) and true_fisher_diag[idx] is not None:
+                used_true_fisher = True
                 f_cur = true_fisher_diag[idx].detach().float().to(device=gf.device)
                 if pid not in self.fisher_ema or self.fisher_ema[pid].shape != gf.shape:
                     self.fisher_ema[pid] = f_cur.clone()
@@ -1445,7 +1473,11 @@ class FisherNaturalPreconditioner:
         scale = min(1.0, self.max_fisher_step / max(ds, 1e-12)) if self.max_fisher_step > 0.0 else 1.0
         for p, gnat in nat_grads:
             p.grad.copy_((gnat * scale).to(dtype=p.grad.dtype))
-        return {"fisher_step_ds": ds, "trust_region_scale": scale}
+        return {
+            "fisher_step_ds": ds,
+            "trust_region_scale": scale,
+            "fisher_metric_mode": "true_fisher" if used_true_fisher else "fallback_rms",
+        }
 
 
 def compute_hyperspherical_energy_drift(
@@ -1507,20 +1539,24 @@ def compute_hyperspherical_energy_loss(
     half_space: bool = True,
     max_neurons: int = 128,
     eps: float = 1e-5,
+    sample_mode: str = "random",
 ) -> tuple[torch.Tensor, dict[str, float]]:
     """Differentiable Minimum Hyperspherical Energy (MHE) & Half-Space MHE loss
     (Weiyang Liu et al., NeurIPS 2018, arXiv:1805.09298v4).
 
     With half_space=True, forms virtual antipodal pairs {w_hat_k, -w_hat_k} so collinear
     antiparallel neurons (w_hat_i = -w_hat_j) are explicitly penalized rather than treated
-    as maximally separated. When w_ref is supplied, protects the reference hyperspherical
-    geometry against angular collapse (e.g. during per-group alpha_T updates).
+    as maximally separated. Uses unbiased Monte Carlo row subsampling (sample_mode='random')
+    by default so every neuron is covered across steps instead of fixing 64 linspace rows.
     """
     wc = w_curr.float()
     if wc.ndim > 2:
         wc = wc.reshape(wc.shape[0], -1)
     if wc.shape[0] > max_neurons:
-        idx = torch.linspace(0, wc.shape[0] - 1, max_neurons, device=wc.device).long()
+        if sample_mode == "linspace":
+            idx = torch.linspace(0, wc.shape[0] - 1, max_neurons, device=wc.device).long()
+        else:
+            idx = torch.randperm(wc.shape[0], device=wc.device)[:max_neurons]
         wc = wc[idx]
         wr = w_ref.detach().float().reshape(w_ref.shape[0], -1)[idx] if w_ref is not None else None
     else:
@@ -1612,8 +1648,16 @@ def compute_orthogonal_sheaf_dirichlet_loss(
     """
     assert len(stu_ckpts) == len(ref_ckpts) and len(stu_ckpts) >= 2
     M = len(stu_ckpts)
-    deg = [1 if (m == 0 or m == M - 1) else 2 for m in range(M)]
-    inv_sd = [1.0 / math.sqrt(d) if normalize_degree else 1.0 for d in deg]
+    # Exact simplicial node degree including 2-hop edges when active (Bodnar 2022 Def. 2 + Hansen & Ghrist 2019)
+    deg = [0] * M
+    for m in range(M - 1):
+        deg[m] += 1
+        deg[m + 1] += 1
+    if M >= 3 and float(lambda_holonomy_o3) > 0.0:
+        for m in range(M - 2):
+            deg[m] += 1
+            deg[m + 2] += 1
+    inv_sd = [1.0 / math.sqrt(max(d, 1)) if normalize_degree else 1.0 for d in deg]
 
     ref_flats = [c.detach().float().reshape(-1, c.shape[-1]) for c in ref_ckpts]
     stu_flats = [c.float().reshape(-1, c.shape[-1]) for c in stu_ckpts]

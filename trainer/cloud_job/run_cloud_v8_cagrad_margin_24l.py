@@ -53,6 +53,11 @@ from cloud_job.run_cloud_v5_opd_sheaf_qoft import (
     resolve_clean_bf16_snapshot,
 )
 from scripts.run_voltron_geometric_qat import load_sota_2trit_layers
+from src.formal_rigor_v117 import (
+    estimate_true_fisher_diag_from_hidden,
+    nash_mtl_combine,
+    pcgrad_combine,
+)
 from src.voltron_model import Lfm3MinimalConfig, NoMmapSafetensorsReader, RMSNorm, compute_rope_cos_sin
 from src.voltron_v5_geometric import (
     CachedSheafQOFTLfm3Layer,
@@ -61,6 +66,25 @@ from src.voltron_v5_geometric import (
     cagrad_2task_combine,
     compute_opd_sheaf_cagrad_losses,
 )
+
+
+def _combine_2task_grads(
+    g_task: torch.Tensor,
+    g_sheaf: torch.Tensor,
+    mtl_method: str = "cagrad",
+    cagrad_c: float = 0.5,
+) -> tuple[torch.Tensor, dict[str, float]]:
+    """Unified 2-objective gradient combiner supporting Scale-Invariant CAGrad, Nash-MTL, and PCGrad."""
+    method = str(mtl_method or "cagrad").lower()
+    if method == "nash":
+        d_raw, info = nash_mtl_combine([g_task, g_sheaf])
+        ref_scale = 0.5 * (float(g_task.detach().float().norm().item()) + float(g_sheaf.detach().float().norm().item()))
+        d_norm = float(d_raw.detach().float().norm().item())
+        d = d_raw * (ref_scale / max(d_norm, 1e-12)) if d_norm > 1e-12 else d_raw
+        return d, info
+    if method == "pcgrad":
+        return pcgrad_combine([g_task, g_sheaf])
+    return cagrad_2task_combine(g_task, g_sheaf, c=float(cagrad_c))
 
 # Joint promotion bar defined from empirical baselines (IQ4_XS=22/24, Butterfly v5 SO32=0.0708, O3=0.0664)
 JOINT_GATE_MIN_TASKS = 22
@@ -178,7 +202,11 @@ def _load_adapter_into_layers(
     return loaded
 
 
-def run_dry_run_24l_smoke() -> dict[str, float]:
+def run_dry_run_24l_smoke(
+    mtl_method: str = "cagrad",
+    use_fisher_ng: bool = False,
+    use_true_fisher_1sample: bool = False,
+) -> dict:
     """Fast (<2s) 24-layer structural & gradient-flow dry-run using a compact Lfm3MinimalConfig
     (num_hidden_layers=24, hidden_size=128) proving full 24L forward/backward + CAGrad K=2 +
     Top-2 Margin + PositiveOutputScale + adapter save/reload + joint gate logic without needing 4 GB weights.
@@ -251,11 +279,25 @@ def run_dry_run_24l_smoke() -> dict[str, float]:
         margin_tau=2.0,
     )
     g_task = _flatten_grads(params, torch.autograd.grad(loss_task, params, retain_graph=True, allow_unused=True))
-    g_sheaf = _flatten_grads(params, torch.autograd.grad(loss_sheaf, params, allow_unused=True))
-    d_comb, ca_info = cagrad_2task_combine(g_task, g_sheaf, c=0.5)
+    g_sheaf = _flatten_grads(
+        params,
+        torch.autograd.grad(loss_sheaf, params, retain_graph=bool(use_true_fisher_1sample), allow_unused=True),
+    )
+    tf_list = (
+        estimate_true_fisher_diag_from_hidden(h_f, norm_head, lm_w, params, temperature=1.0, chunk=16, retain_graph=False)
+        if use_true_fisher_1sample
+        else None
+    )
+    tf_flat = torch.cat([t.reshape(-1) for t in tf_list], dim=0) if tf_list is not None else None
+    d_comb, ca_info = _combine_2task_grads(g_task, g_sheaf, mtl_method=mtl_method, cagrad_c=0.5)
     tracker = ThermodynamicLearningTracker(ema_beta=0.9, damping=1e-4)
-    tracker.begin_step(params, grad_free_energy=g_task)
+    tracker.begin_step(params, grad_free_energy=g_task, true_fisher_diag=tf_flat)
     _assign_flat_grad(params, d_comb)
+    precond_mode = "disabled"
+    if use_fisher_ng:
+        precond = FisherNaturalPreconditioner(ema_beta=0.9, damping=1e-3, max_fisher_step=0.35)
+        pinfo = precond.precondition_grads(params, lr=1e-3, true_fisher_diag=tf_list)
+        precond_mode = str(pinfo.get("fisher_metric_mode", "fallback_rms"))
     opt = torch.optim.AdamW(params, lr=1e-3)
     opt.step()
     thermo_rec = tracker.end_step(
@@ -333,6 +375,9 @@ def run_dry_run_24l_smoke() -> dict[str, float]:
         "entropy_ratio": metrics["entropy_ratio"],
         "thermo_efficiency_eta": thermo_rec["thermo_efficiency_eta"],
         "pythagorean_ortho_err": thermo_rec["pythagorean_ortho_err"],
+        "fisher_metric_mode": thermo_rec["fisher_metric_mode"],
+        "precond_metric_mode": precond_mode,
+        "mtl_method": str(mtl_method),
         "cagrad_dot_task": ca_info["dot_g1"],
         "cagrad_dot_sheaf": ca_info["dot_g2"],
         "max_ortho_err": max_ortho,
@@ -539,6 +584,9 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
         perm = torch.randperm(N)
         acc_g_task = torch.zeros(n_params_tot, device=device, dtype=torch.float32)
         acc_g_sheaf = torch.zeros(n_params_tot, device=device, dtype=torch.float32)
+        use_tf_1s = bool(getattr(args, "use_true_fisher_1sample", False))
+        acc_tf_list = [torch.zeros(p.shape, device=device, dtype=torch.float32) for p in trainable_params] if use_tf_1s else None
+        micro_gt_buf: list[torch.Tensor] = []
         acc_n = 0
         acc_lt = acc_ls = acc_t1 = acc_ent_s = acc_ent_t = acc_dir = acc_hol = 0.0
         ep_metrics = {"loss_task": 0.0, "loss_sheaf": 0.0, "margin_loss": 0.0, "top1": 0.0, "conflicts": 0.0, "steps": 0}
@@ -567,11 +615,23 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                 lambda_margin=float(args.lambda_margin),
                 margin_tau=float(args.margin_tau),
             )
-            gt = _flatten_grads(trainable_params, torch.autograd.grad(loss_task, trainable_params, retain_graph=(args.lambda_sheaf > 0), allow_unused=True))
-            if args.lambda_sheaf > 0.0:
-                gs = _flatten_grads(trainable_params, torch.autograd.grad(float(args.lambda_sheaf) * loss_sheaf, trainable_params, allow_unused=True))
+            need_sheaf = float(args.lambda_sheaf) > 0.0
+            gt = _flatten_grads(
+                trainable_params,
+                torch.autograd.grad(loss_task, trainable_params, retain_graph=(need_sheaf or use_tf_1s), allow_unused=True),
+            )
+            if need_sheaf:
+                gs = _flatten_grads(
+                    trainable_params,
+                    torch.autograd.grad(float(args.lambda_sheaf) * loss_sheaf, trainable_params, retain_graph=use_tf_1s, allow_unused=True),
+                )
             else:
                 gs = torch.zeros_like(gt)
+            if use_tf_1s and acc_tf_list is not None:
+                tf_cur = estimate_true_fisher_diag_from_hidden(h_f, norm_head, lm_w, trainable_params, temperature=1.0, chunk=32, retain_graph=False)
+                for a_t, c_t in zip(acc_tf_list, tf_cur):
+                    a_t.add_(c_t)
+            micro_gt_buf.append(gt.detach().cpu())
 
             acc_g_task.add_(gt)
             acc_g_sheaf.add_(gs)
@@ -593,18 +653,25 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                 gt_mean = acc_g_task / acc_n
                 gs_mean = acc_g_sheaf / acc_n
                 conflict_val = 0.0
-                if args.cagrad_c > 0.0 and args.lambda_sheaf > 0.0:
-                    d_comb, ca_info = cagrad_2task_combine(gt_mean, gs_mean, c=float(args.cagrad_c))
+                mtl_method = str(getattr(args, "mtl_method", "cagrad"))
+                if (mtl_method != "cagrad" or args.cagrad_c > 0.0) and args.lambda_sheaf > 0.0:
+                    d_comb, ca_info = _combine_2task_grads(gt_mean, gs_mean, mtl_method=mtl_method, cagrad_c=float(args.cagrad_c))
                     conflict_val = float(ca_info["conflict"])
                     ep_metrics["conflicts"] += conflict_val
                 else:
                     d_comb = gt_mean + gs_mean
                 opt.zero_grad(set_to_none=True)
-                thermo_tracker.begin_step(trainable_params, grad_free_energy=gt_mean)
+                tf_mean_list = [t / acc_n for t in acc_tf_list] if (use_tf_1s and acc_tf_list is not None) else None
+                tf_flat = torch.cat([t.reshape(-1) for t in tf_mean_list], dim=0) if tf_mean_list is not None else None
+                thermo_tracker.begin_step(trainable_params, grad_free_energy=gt_mean, true_fisher_diag=tf_flat, micro_grads=micro_gt_buf)
                 _assign_flat_grad(trainable_params, d_comb)
                 cur_lr = float(sched.get_last_lr()[0])
                 if fisher_precond is not None:
-                    fisher_precond.precondition_grads(trainable_params, lr=cur_lr)
+                    fisher_precond.precondition_grads(trainable_params, lr=cur_lr, true_fisher_diag=tf_mean_list)
+                if acc_tf_list is not None:
+                    for t in acc_tf_list:
+                        t.zero_()
+                micro_gt_buf.clear()
                 torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
                 opt.step()
                 sched.step()
@@ -753,6 +820,8 @@ def main() -> int:
     ap.add_argument("--adapt_w2", action="store_true", help="Attach Butterfly frame on FFN w2 (auto-enabled when --init_adapter includes frame_w2)")
     ap.add_argument("--use_holonomic_su2", action="store_true", help="Enable v11.2 continuous non-Abelian HolonomicSU2GaugeLayer (phase x polarization + QGL)")
     ap.add_argument("--use_fisher_ng", action="store_true", help="Enable Amari Fisher Natural Gradient trust-region preconditioner")
+    ap.add_argument("--use_true_fisher_1sample", action="store_true", help="Use unbiased O(1) 1-sample True Fisher estimator (Kunstner 1905.12558 App. B Eq. 38)")
+    ap.add_argument("--mtl_method", type=str, default="cagrad", choices=["cagrad", "nash", "pcgrad"], help="2-objective gradient combiner (cagrad, nash, or pcgrad)")
     ap.add_argument("--cagrad_c", type=float, default=0.5)
     ap.add_argument("--lambda_cos", type=float, default=0.30)
     ap.add_argument("--lambda_margin", type=float, default=0.0)
@@ -769,7 +838,11 @@ def main() -> int:
     ap.add_argument("--grad_ckpt", action="store_true", help="Enable gradient checkpointing on CPU (keeps RSS < 12 GiB)")
     args = ap.parse_args()
     if args.dry_run:
-        rep = run_dry_run_24l_smoke()
+        rep = run_dry_run_24l_smoke(
+            mtl_method=str(args.mtl_method),
+            use_fisher_ng=bool(args.use_fisher_ng),
+            use_true_fisher_1sample=bool(args.use_true_fisher_1sample),
+        )
         print("DRY_RUN_24L_OK:", json.dumps(rep, indent=2))
         return 0
     asyncio.run(run_full_24l_training(args))

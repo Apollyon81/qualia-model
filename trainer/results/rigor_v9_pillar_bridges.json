@@ -33,18 +33,18 @@
       "pillar": "P3/P6<->P5: Bodnar Orthogonal Sheaf Dirichlet + O3 vs Flat MSE (NeurIPS 2022, 2202.04579)",
       "metric_name": "o3_holonomy_flat_mse_vs_dirichlet_sheaf",
       "before_val": 0.17946,
-      "after_val": 0.13834,
+      "after_val": 0.13612,
       "passed": true,
-      "summary": "SO(32) dist: raw=1.4088, flat-MSE=1.2657 -> Dirichlet+O3=0.2492 (-80.3%); O3 holonomy: flat-MSE=0.1795 -> Dirichlet+O3=0.1383 (-22.9%)"
+      "summary": "SO(32) dist: raw=1.4088, flat-MSE=1.2657 -> Dirichlet+O3=0.4922 (-61.1%); O3 holonomy: flat-MSE=0.1795 -> Dirichlet+O3=0.1361 (-24.1%)"
     },
     {
       "test_id": "T28",
       "pillar": "Integrated 24L Telemetry: ThermoTracker + Dirichlet Sheaf + Entropy Ratio",
       "metric_name": "24L_pythagorean_ortho_err",
       "before_val": 0.0,
-      "after_val": 4.738e-09,
+      "after_val": 2.206e-08,
       "passed": true,
-      "summary": "24L telemetry live: eta_thermo=0.448, Pythagorean ortho=4.7e-09, H(pS)/H(pT)=1.000, dirichlet=0.0001, holonomy_o3=0.0001"
+      "summary": "24L telemetry live: eta_thermo=0.437, Pythagorean ortho=2.2e-08, H(pS)/H(pT)=1.000, dirichlet=0.0000, holonomy_o3=0.0000"
     }
   ],
   "raw": {
@@ -82,25 +82,32 @@
       "raw_o3_hol": 0.1847860611166925,
       "euc_so_dist": 1.2656789083056281,
       "euc_o3_hol": 0.17946248214456934,
-      "dirichlet_so_dist": 0.24924157723142817,
-      "dirichlet_o3_hol": 0.13834391663857593,
-      "so_reduction_vs_euc_pct": 80.30767712127799,
-      "o3_reduction_vs_euc_pct": 22.91206775623976
+      "dirichlet_so_dist": 0.4922268762698993,
+      "dirichlet_o3_hol": 0.13612312016519595,
+      "so_reduction_vs_euc_pct": 61.10965640338857,
+      "o3_reduction_vs_euc_pct": 24.149538923940966
     },
     "t28": {
       "n_layers": 24.0,
-      "n_trainable_params": 29184.0,
+      "n_trainable_params": 52224.0,
       "n_positive_output_scales": 48.0,
       "loss_task": 0.00422639911994338,
-      "loss_sheaf": 0.12153385579586029,
-      "sheaf_dirichlet": 8.382929081562907e-05,
-      "sheaf_holonomy_o3": 8.358547347597778e-05,
+      "loss_sheaf": 0.12149600684642792,
+      "sheaf_dirichlet": 3.256904165027663e-05,
+      "sheaf_holonomy_o3": 3.4696182410698384e-05,
       "entropy_ratio": 0.9997408755346833,
-      "thermo_efficiency_eta": 0.44787994426480593,
-      "pythagorean_ortho_err": 4.737977451870301e-09,
-      "cagrad_dot_task": 6.154329457785934e-05,
-      "cagrad_dot_sheaf": 0.0002970488858409226,
-      "max_ortho_err": 1.3747891216553398e-06
+      "thermo_efficiency_eta": 0.43667639002210007,
+      "pythagorean_ortho_err": 2.2060081139415545e-08,
+      "fisher_metric_mode": "fallback_abs_grad",
+      "precond_metric_mode": "disabled",
+      "mtl_method": "cagrad",
+      "cagrad_dot_task": 0.00020585079619195312,
+      "cagrad_dot_sheaf": 0.0009725515265017748,
+      "max_ortho_err": 1.3747891216553398e-06,
+      "min_det": 0.9999999999999952,
+      "holonomy_qgl_hs": 0.0008653381119074766,
+      "n_reloaded_tensors": 240.0,
+      "reload_fwd_err": 0.0
     }
   }
 }

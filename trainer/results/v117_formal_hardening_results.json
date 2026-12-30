@@ -1,0 +1,110 @@
+{
+  "all_pass": true,
+  "results": [
+    {
+      "test": "T44_true_fisher_1sample_and_sgd_anisotropy",
+      "PASS": true,
+      "rel_err_1sample_M400": 0.0541,
+      "rel_err_empirical_fisher": 0.5087,
+      "rel_err_abs_grad_proxy": 0.6151,
+      "iso_eff_rank_ratio": 0.7085,
+      "aniso_eff_rank_ratio": 0.0868,
+      "tracker_mode_true": "true_fisher",
+      "tracker_mode_fallback": "fallback_abs_grad",
+      "precond_mode_true": "true_fisher"
+    },
+    {
+      "test": "T45_nash_mtl_vs_cagrad_vs_pcgrad",
+      "PASS": true,
+      "nash_k2_residual": 1.1102230246251565e-15,
+      "nash_k4_residual": 0.0,
+      "nash_scale_invariance_cos": 1.0,
+      "nash_dot_g1": 44.7214,
+      "nash_dot_g2": 0.4472,
+      "linear_f1_f2": [
+        0.186,
+        1.8595
+      ],
+      "pcgrad_f1_f2": [
+        0.1684,
+        1.8776
+      ],
+      "cagrad_si_f1_f2": [
+        1.5134,
+        1.2343
+      ],
+      "nash_f1_f2": [
+        3.3485,
+        0.8566
+      ]
+    },
+    {
+      "test": "T46_simplicial_sheaf_h1_and_lie_log",
+      "PASS": true,
+      "flat_dim_h0": 8,
+      "flat_eig_range": [
+        -0.0,
+        1.614357
+      ],
+      "twist_dim_h0": 0,
+      "twist_eig_min": 0.021216,
+      "twist_eig_max": 1.780261,
+      "so_log_exp_err": 4.611102534756203e-16,
+      "skew_approx_rel_err_at_1p2rad": 0.2233,
+      "so_log_rel_err_at_1p2rad": 1.8503717077085943e-16,
+      "dk_near_max_sin": 0.1081,
+      "dk_far_max_sin": 0.9969,
+      "dirichlet_loss": 0.00027
+    },
+    {
+      "test": "T47_wilczek_zee_plaquette_qgl_and_gauge",
+      "PASS": true,
+      "trials_qgl_passed": 20,
+      "sample_lhs_hs": 0.43998,
+      "sample_rhs_flux_hs": 9.48362,
+      "max_gauge_lhs_err": 3.9968028886505635e-15,
+      "max_gauge_rhs_err": 2.398081733190338e-14,
+      "flat_lhs_rhs": [
+        0.0,
+        0.0
+      ],
+      "layer_qgl_lhs_rhs": [
+        0.5579,
+        8.25583
+      ]
+    },
+    {
+      "test": "T48_quip_incoherence_and_m6_real_audit",
+      "PASS": true,
+      "adv_mu_w_det": 16.004,
+      "adv_mu_w_rht": 3.798,
+      "adv_lemma31_bound": 28.172,
+      "adv_rd_gap_db": 3.839,
+      "m6_real": {
+        "present": true,
+        "matrices_audited": 25,
+        "mean_mu_w_raw": 14.119,
+        "mean_mu_w_det": 8.313,
+        "mean_mu_w_rht": 5.02,
+        "max_mu_w_raw": 24.584,
+        "max_mu_w_det": 30.101,
+        "max_mu_w_rht": 5.744,
+        "mean_rd_gap_db": 3.96
+      }
+    },
+    {
+      "test": "T49_mhe_mc_boft_and_24l_wiring",
+      "PASS": true,
+      "mhe_cov_random_45steps": 0.9502,
+      "mhe_cov_linspace_64": 0.0312,
+      "boft_f1_mse": 0.050886,
+      "boft_f2_mse": 0.012181,
+      "boft_f2_ortho": 7.475145480384526e-07,
+      "boft_f2_det": 1.0,
+      "compat_shape_ok": true,
+      "cloud_24l_dry_run_true_fisher_nash_ok": true,
+      "a100_24l_wired": true,
+      "dry_run_tail": "\"cagrad_dot_sheaf\": 0.04626475603154037,\n  \"max_ortho_err\": 1.348699584013957e-06,\n  \"min_det\": 0.9999999999999952,\n  \"holonomy_qgl_hs\": 0.0008660244141841152,\n  \"n_reloaded_tensors\": 240.0,\n  \"reload_fwd_err\": 0.0\n}"
+    }
+  ]
+}
