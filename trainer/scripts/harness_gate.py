@@ -163,6 +163,23 @@ def check_code_invariants(src_dir: Path) -> tuple[bool, str]:
         ):
             if sym_117 not in fr117:
                 failures.append(f"v11.7: formal_rigor_v117.py missing {sym_117}")
+    sc118_path = src_dir / "spin_cp2_energy_runtime.py"
+    if not sc118_path.exists():
+        failures.append("v11.8: missing trainer/src/spin_cp2_energy_runtime.py")
+    else:
+        sc118 = sc118_path.read_text(encoding="utf-8")
+        for sym_118 in (
+            "class AKOrNEnergyRotationLayer",
+            "class SpinTowerEquivariantLayer",
+            "class CP2SU3KahlerLayer",
+            "def so3_wigner_d_real",
+            "def compute_cp2_fubini_study_distance",
+            "def compute_qgt_fubini_study_and_berry",
+            "def spin_s_veronese_pullback_ratio",
+            "def assert_no_internal_cp2_quotient",
+        ):
+            if sym_118 not in sc118:
+                failures.append(f"v11.8: spin_cp2_energy_runtime.py missing {sym_118}")
     for sym in (
         "class DissipativeOscillatorIMEX",
         "class HybridTernaryPhaseSynapse",
@@ -191,7 +208,7 @@ def check_code_invariants(src_dir: Path) -> tuple[bool, str]:
 
     if failures:
         return False, "; ".join(failures)
-    return True, "All C1-C6 + formal v6/v7/v8/v9/v10/v11/v11.7 symbols verified"
+    return True, "All C1-C6 + formal v6/v7/v8/v9/v10/v11/v11.7/v11.8 symbols verified"
 
 
 def check_validation_suites(trainer_root: Path) -> tuple[bool, str]:
@@ -202,8 +219,9 @@ def check_validation_suites(trainer_root: Path) -> tuple[bool, str]:
     v10 = trainer_root / "scripts" / "validate_v10_source_audit_nonbreaking.py"
     v11 = trainer_root / "scripts" / "validate_v11_phase_holonomy_pat.py"
     v117 = trainer_root / "scripts" / "validate_v117_formal_hardening.py"
+    v118 = trainer_root / "scripts" / "validate_v118_spin_cp2_energy.py"
     results: list[str] = []
-    for label, script in (("v6", v6), ("v7", v7), ("v8", v8), ("v9", v9), ("v10", v10), ("v11", v11), ("v11.7", v117)):
+    for label, script in (("v6", v6), ("v7", v7), ("v8", v8), ("v9", v9), ("v10", v10), ("v11", v11), ("v11.7", v117), ("v11.8", v118)):
         t0 = time.perf_counter()
         proc = subprocess.run(
             [sys.executable, str(script)],

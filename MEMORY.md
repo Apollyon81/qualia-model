@@ -15,7 +15,8 @@ Memória local persistente (0 schema MCP, indexada via `context-mode` CLI FTS5).
 - **Descartados (não repetir):** SmoothQuant `beta=0.5` antes de Hadamard W-only; `H_512+g128` (M5); GPTAQ em `w2=7680` com damping `0.01` (OOM); Cayley + Hard-STE em 2ª ordem; `lambda_ce=0.1`; `QOFT lr=1.5e-3`; fase no residual stream `h`; `|Ux|^2` interno; CAGrad sem normalização de escala.
 - **Hardware local:** Windows 10/11, RTX 3050 Laptop 4 GB VRAM (~1,08 GiB utilizável/processo sob WDDM), 16 CPUs, 15,6 GB RAM.
 - **Hardening formal `v11.7` (`trainer/src/formal_rigor_v117.py`, `49/49` PASS):** usar `--use_true_fisher_1sample` (estimador imparcial `O(1)` de Kunstner `1905.12558v3` Eq. 38) sempre que avaliar `eta_thermo` ou `Fisher NG` no 24L; `Nash-MTL` (`--mtl_method nash`) entrega invariância à escala exata com prova; próxima base quantizada (`M7`) deve aplicar Randomized Hadamard `S_U H_2048 S_V` (corta pico `mu_W` real do `M6` de `30,10` para `5,74`, `5,24x`).
-- **Plano canônico único:** `docs/plano-geometrico-revisado.md` (Seções 1–8.10); auditoria do stack Neon: `docs/auditoria-eficiencia-neon-5-links.md`.
+- **Energia, Spin `l = 0..3+` e `CP^2` (`v11.8`, `trainer/src/spin_cp2_energy_runtime.py`, `55/55` PASS):** nunca aplicar quociente projetivo `CP^2` (`Z -> Z Z^dag / ||Z||^2`), degrau de Heaviside TPAM, `arccos(2x-1)` ou `SiLU` bruto em camadas ocultas (quebram paridade P1 / RDC / MHE); atuar internamente por ramos residuais com `CP2SU3KahlerLayer` (`SU(3) -> SO(6)`), `SpinTowerEquivariantLayer` (`l = 0..3`, `16 | 2048`, gate par suave) e `AKOrNEnergyRotationLayer` (`S^{N-1}`, `gamma = 0,1`, `Omega = J = 0` anti-sela `0*0`).
+- **Plano canônico único:** `docs/plano-geometrico-revisado.md` (Seções 1–8.11); auditoria do stack Neon: `docs/auditoria-eficiencia-neon-5-links.md`.
 
 ## Perfil Windows Híbrido v2 (`C:\Users\Taiwue`)
 

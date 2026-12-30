@@ -156,6 +156,12 @@ def _safe_save_adapter(
             ("phase_ffn", ql.phase_ffn),
             ("holo_op", ql.holo_op),
             ("holo_ffn", ql.holo_ffn),
+            ("spin_op", ql.spin_op),
+            ("spin_ffn", ql.spin_ffn),
+            ("cp2_op", ql.cp2_op),
+            ("cp2_ffn", ql.cp2_ffn),
+            ("akorn_op", ql.akorn_op),
+            ("akorn_ffn", ql.akorn_ffn),
         ]:
             if mod is None:
                 continue
@@ -191,6 +197,12 @@ def _load_adapter_into_layers(
             ("phase_ffn", ql.phase_ffn),
             ("holo_op", ql.holo_op),
             ("holo_ffn", ql.holo_ffn),
+            ("spin_op", ql.spin_op),
+            ("spin_ffn", ql.spin_ffn),
+            ("cp2_op", ql.cp2_op),
+            ("cp2_ffn", ql.cp2_ffn),
+            ("akorn_op", ql.akorn_op),
+            ("akorn_ffn", ql.akorn_ffn),
         ]:
             if mod is None:
                 continue
@@ -206,6 +218,10 @@ def run_dry_run_24l_smoke(
     mtl_method: str = "cagrad",
     use_fisher_ng: bool = False,
     use_true_fisher_1sample: bool = False,
+    use_spin_tower: bool = False,
+    spin_l_max: int = 3,
+    use_cp2_su3: bool = False,
+    use_akorn_energy: bool = False,
 ) -> dict:
     """Fast (<2s) 24-layer structural & gradient-flow dry-run using a compact Lfm3MinimalConfig
     (num_hidden_layers=24, hidden_size=128) proving full 24L forward/backward + CAGrad K=2 +
@@ -245,12 +261,24 @@ def run_dry_run_24l_smoke(
             phase_bits=4,
             phase_subpixels=16,
             use_holonomic_su2=True,
+            use_spin_tower=bool(use_spin_tower),
+            spin_l_max=int(spin_l_max),
+            use_cp2_su3=bool(use_cp2_su3),
+            use_akorn_energy=bool(use_akorn_energy),
         )
         for lyr in base_layers
     ]
     params = []
     for ql in qoft_layers:
-        for mod in ql.gauge_frames() + ql.output_scales() + ql.phase_layers() + ql.holonomic_layers():
+        for mod in (
+            ql.gauge_frames()
+            + ql.output_scales()
+            + ql.phase_layers()
+            + ql.holonomic_layers()
+            + ql.spin_tower_layers()
+            + ql.cp2_su3_layers()
+            + ql.akorn_layers()
+        ):
             for p in mod.parameters():
                 p.requires_grad_(True)
                 params.append(p)
@@ -311,14 +339,21 @@ def run_dry_run_24l_smoke(
     all_dry_frames = [
         f
         for ql in qoft_layers
-        for f in (ql.gauge_frames() + ql.phase_layers() + ql.holonomic_layers())
+        for f in (
+            ql.gauge_frames()
+            + ql.phase_layers()
+            + ql.holonomic_layers()
+            + ql.spin_tower_layers()
+            + ql.cp2_su3_layers()
+            + ql.akorn_layers()
+        )
     ]
     max_ortho = max(f.ortho_error() for f in all_dry_frames)
     min_det = min(f.min_det() for f in all_dry_frames)
     holo_qgl = float(sum(ql.mean_qgl_holonomy_norm() for ql in qoft_layers) / max(len(qoft_layers), 1))
     n_scales = sum(len(ql.output_scales()) for ql in qoft_layers)
 
-    # Real save -> reload into fresh CachedSheafQOFTLfm3Layer instances verifying all 11 adapter modules
+    # Real save -> reload into fresh CachedSheafQOFTLfm3Layer instances verifying all adapter modules
     import tempfile
     with tempfile.TemporaryDirectory() as td:
         tmp_pt = str(Path(td) / "dry_run_adapter.pt")
@@ -332,6 +367,10 @@ def run_dry_run_24l_smoke(
                 "phase_bits": 4,
                 "phase_subpixels": 16,
                 "use_holonomic_su2": True,
+                "use_spin_tower": bool(use_spin_tower),
+                "spin_l_max": int(spin_l_max),
+                "use_cp2_su3": bool(use_cp2_su3),
+                "use_akorn_energy": bool(use_akorn_energy),
             },
         )
         blob = torch.load(tmp_pt, map_location="cpu", weights_only=False)
@@ -351,13 +390,25 @@ def run_dry_run_24l_smoke(
                 phase_bits=4,
                 phase_subpixels=16,
                 use_holonomic_su2=True,
+                use_spin_tower=bool(use_spin_tower),
+                spin_l_max=int(spin_l_max),
+                use_cp2_su3=bool(use_cp2_su3),
+                use_akorn_energy=bool(use_akorn_energy),
             )
             for lyr in base_layers
         ]
         n_reloaded = _load_adapter_into_layers(reloaded_layers, sd_ad, device=torch.device("cpu"))
         with torch.no_grad():
             for ql_orig in qoft_layers:
-                for mod in ql_orig.gauge_frames() + ql_orig.output_scales() + ql_orig.phase_layers() + ql_orig.holonomic_layers():
+                for mod in (
+                    ql_orig.gauge_frames()
+                    + ql_orig.output_scales()
+                    + ql_orig.phase_layers()
+                    + ql_orig.holonomic_layers()
+                    + ql_orig.spin_tower_layers()
+                    + ql_orig.cp2_su3_layers()
+                    + ql_orig.akorn_layers()
+                ):
                     for p in mod.parameters():
                         p.data.copy_(p.data.half().float())
             h_orig, _ = _forward_layers_with_ckpts(qoft_layers, x_e.detach(), rope, set(), use_grad_ckpt=False)
@@ -383,6 +434,10 @@ def run_dry_run_24l_smoke(
         "max_ortho_err": max_ortho,
         "min_det": min_det,
         "holonomy_qgl_hs": holo_qgl,
+        "use_spin_tower": bool(use_spin_tower),
+        "spin_l_max": int(spin_l_max),
+        "use_cp2_su3": bool(use_cp2_su3),
+        "use_akorn_energy": bool(use_akorn_energy),
         "n_reloaded_tensors": float(n_reloaded),
         "reload_fwd_err": reload_fwd_err,
     }
@@ -438,8 +493,19 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
             phase_bits=args.phase_bits,
             phase_subpixels=int(args.phase_subpixels),
             use_holonomic_su2=bool(args.use_holonomic_su2),
+            use_spin_tower=bool(args.use_spin_tower),
+            spin_l_max=int(args.spin_l_max),
+            use_cp2_su3=bool(args.use_cp2_su3),
+            use_akorn_energy=bool(args.use_akorn_energy),
         ).to(device)
-        for f in ql.gauge_frames() + ql.phase_layers() + ql.holonomic_layers():
+        for f in (
+            ql.gauge_frames()
+            + ql.phase_layers()
+            + ql.holonomic_layers()
+            + ql.spin_tower_layers()
+            + ql.cp2_su3_layers()
+            + ql.akorn_layers()
+        ):
             all_frames.append(f)
             for p in f.parameters():
                 p.requires_grad_(True)
@@ -757,6 +823,10 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
                     "phase_bits": args.phase_bits,
                     "phase_subpixels": int(args.phase_subpixels),
                     "use_holonomic_su2": bool(args.use_holonomic_su2),
+                    "use_spin_tower": bool(args.use_spin_tower),
+                    "spin_l_max": int(args.spin_l_max),
+                    "use_cp2_su3": bool(args.use_cp2_su3),
+                    "use_akorn_energy": bool(args.use_akorn_energy),
                     "epoch_saved": ep + 1,
                     "val_metrics": ve,
                 },
@@ -780,6 +850,10 @@ async def run_full_24l_training(args: argparse.Namespace) -> dict:
         "phase_bits": args.phase_bits,
         "phase_subpixels": int(args.phase_subpixels),
         "use_holonomic_su2": bool(args.use_holonomic_su2),
+        "use_spin_tower": bool(args.use_spin_tower),
+        "spin_l_max": int(args.spin_l_max),
+        "use_cp2_su3": bool(args.use_cp2_su3),
+        "use_akorn_energy": bool(args.use_akorn_energy),
         "holonomy_qgl_hs": float(sum(ql.mean_qgl_holonomy_norm() for ql in qoft_layers) / max(len(qoft_layers), 1)),
         "cagrad_c": float(args.cagrad_c),
         "lambda_margin": float(args.lambda_margin),
@@ -819,6 +893,10 @@ def main() -> int:
     ap.add_argument("--phase_subpixels", type=int, default=16, help="Irrational-slope subpixels per phase modulator (Harrison 2022)")
     ap.add_argument("--adapt_w2", action="store_true", help="Attach Butterfly frame on FFN w2 (auto-enabled when --init_adapter includes frame_w2)")
     ap.add_argument("--use_holonomic_su2", action="store_true", help="Enable v11.2 continuous non-Abelian HolonomicSU2GaugeLayer (phase x polarization + QGL)")
+    ap.add_argument("--use_spin_tower", action="store_true", help="Enable v11.8 SO(3) SpinTowerEquivariantLayer l=0..l_max (NequIP 2101.03164 + e3nn)")
+    ap.add_argument("--spin_l_max", type=int, default=3, choices=[0, 1, 2, 3], help="Maximum SO(3) spin order l_max (3 => 1+3+5+7=16 | 2048)")
+    ap.add_argument("--use_cp2_su3", action="store_true", help="Enable v11.8 CP^2=SU(3)/U(2) Kahler isometry layer SU(3)->SO(6) (Brody & Hughston quant-ph/9906086)")
+    ap.add_argument("--use_akorn_energy", action="store_true", help="Enable v11.8 AKOrN vector Kuramoto energy + so(N) rotation on S^{N-1} (Miyato et al. 2410.13821v1)")
     ap.add_argument("--use_fisher_ng", action="store_true", help="Enable Amari Fisher Natural Gradient trust-region preconditioner")
     ap.add_argument("--use_true_fisher_1sample", action="store_true", help="Use unbiased O(1) 1-sample True Fisher estimator (Kunstner 1905.12558 App. B Eq. 38)")
     ap.add_argument("--mtl_method", type=str, default="cagrad", choices=["cagrad", "nash", "pcgrad"], help="2-objective gradient combiner (cagrad, nash, or pcgrad)")
@@ -842,6 +920,10 @@ def main() -> int:
             mtl_method=str(args.mtl_method),
             use_fisher_ng=bool(args.use_fisher_ng),
             use_true_fisher_1sample=bool(args.use_true_fisher_1sample),
+            use_spin_tower=bool(args.use_spin_tower),
+            spin_l_max=int(args.spin_l_max),
+            use_cp2_su3=bool(args.use_cp2_su3),
+            use_akorn_energy=bool(args.use_akorn_energy),
         )
         print("DRY_RUN_24L_OK:", json.dumps(rep, indent=2))
         return 0

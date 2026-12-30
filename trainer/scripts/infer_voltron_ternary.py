@@ -63,6 +63,12 @@ def _load_adapter_into_qoft(
             ("phase_ffn", ql.phase_ffn),
             ("holo_op", ql.holo_op),
             ("holo_ffn", ql.holo_ffn),
+            ("spin_op", ql.spin_op),
+            ("spin_ffn", ql.spin_ffn),
+            ("cp2_op", ql.cp2_op),
+            ("cp2_ffn", ql.cp2_ffn),
+            ("akorn_op", ql.akorn_op),
+            ("akorn_ffn", ql.akorn_ffn),
         ]:
             if mod is None:
                 continue
@@ -90,6 +96,10 @@ def wrap_layers_with_adapter(
     use_pos_scale = bool(blob.get("use_positive_output_scale", False)) or any(".out_scale_" in k for k in adapters)
     use_phase = bool(blob.get("use_unitary_phase", False)) or any(".phase_" in k for k in adapters)
     use_holo = bool(blob.get("use_holonomic_su2", False)) or any(".holo_" in k for k in adapters)
+    use_spin = bool(blob.get("use_spin_tower", False)) or any(".spin_" in k for k in adapters)
+    spin_l_max = int(blob.get("spin_l_max", 3))
+    use_cp2 = bool(blob.get("use_cp2_su3", False)) or any(".cp2_" in k for k in adapters)
+    use_akorn = bool(blob.get("use_akorn_energy", False)) or any(".akorn_" in k for k in adapters)
     separate_w1_w3 = bool(blob.get("separate_w1_w3", True)) or any(".frame_w1." in k for k in adapters)
     adapter_kind = str(blob.get("adapter_kind", "butterfly"))
     block_size = int(blob.get("block_size", 64))
@@ -111,6 +121,10 @@ def wrap_layers_with_adapter(
             phase_bits=phase_bits,
             phase_subpixels=phase_subpixels,
             use_holonomic_su2=use_holo,
+            use_spin_tower=use_spin,
+            spin_l_max=spin_l_max,
+            use_cp2_su3=use_cp2,
+            use_akorn_energy=use_akorn,
         ).to(device)
         qoft_layers.append(ql)
     n_loaded = _load_adapter_into_qoft(qoft_layers, adapters, device=device)
@@ -124,6 +138,9 @@ def wrap_layers_with_adapter(
         "use_positive_output_scale": use_pos_scale,
         "use_unitary_phase": use_phase,
         "use_holonomic_su2": use_holo,
+        "use_spin_tower": use_spin,
+        "use_cp2_su3": use_cp2,
+        "use_akorn_energy": use_akorn,
     }
 
 

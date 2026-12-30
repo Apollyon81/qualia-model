@@ -1,0 +1,84 @@
+{
+  "all_pass": true,
+  "results": [
+    {
+      "test": "T50_negative_conflict_counterproofs",
+      "PASS": true,
+      "tpam_radial_grad_norm": 0.0,
+      "tpam_5x_scale_erasure_diff": 0.0,
+      "arccos_parity_err": 5.2782,
+      "silu_parity_err": 0.153,
+      "non_schur_so3_break_err": 1.3468,
+      "cp2_quotient_parity_err": 1.0,
+      "cp2_guard_caught": true
+    },
+    {
+      "test": "T51_akorn_energy_and_so_rotation",
+      "PASS": true,
+      "step0_err": 4.76837158203125e-07,
+      "step0_grad_omega": 5.82194,
+      "step0_grad_j": 11.21985,
+      "parity_err": 0.0,
+      "osc_norm_rel_err": 1.617788853991442e-07,
+      "omega_ortho_err": 9.421917749305328e-16,
+      "omega_min_det": 0.9999999999999992,
+      "grad_norm_omega": 8.1203,
+      "grad_norm_j": 16.84859,
+      "lyapunov_monotone_steps": 12,
+      "lyapunov_energy_drop": 9.8574
+    },
+    {
+      "test": "T52_spin_tower_l0123_equivariance_and_energy",
+      "PASS": true,
+      "max_wigner_hom_err": 4.440892098500626e-16,
+      "max_wigner_ortho_err": 1.3322676295501878e-15,
+      "step0_err": 4.76837158203125e-07,
+      "parity_err": 0.0,
+      "tower_ortho_err": 2.7327062804496413e-15,
+      "tower_min_det": 0.999999999999998,
+      "global_so3_equivariance_err": 7.238028326430905e-08,
+      "spin1x2_energy_invariance_err": 2.4930203267749465e-16,
+      "spin1x2_cubic_separation": 1.2247
+    },
+    {
+      "test": "T53_cp2_su3_kahler_and_veronese_spin",
+      "PASS": true,
+      "step0_err": 0.0,
+      "parity_err": 0.0,
+      "su3_ortho_err": 3.956824774602378e-15,
+      "su3_min_det": 0.9999999999999967,
+      "fs_distance_invariance_err": 3.3306690738754696e-16,
+      "qgt_gauge_err": 9.43689570931383e-16,
+      "qgt_berry_norm": 0.66313,
+      "veronese_pullback_ratios": {
+        "0.5": 1.0,
+        "1.0": 2.0,
+        "1.5": 3.0,
+        "2.0": 4.0
+      },
+      "mhe_max_cosine_drift": 3.5762786865234375e-07
+    },
+    {
+      "test": "T54_real_m6_2048_joint_training",
+      "PASS": true,
+      "dim": 2048,
+      "n_new_adapter_modules": 12,
+      "step0_err": 4.76837158203125e-07,
+      "loss_start": 0.022483,
+      "loss_end": 0.018835,
+      "loss_drop_pct": 16.23,
+      "m6_delta": 0.0,
+      "max_ortho_err": 2.833187307455863e-15,
+      "min_det": 0.999999999999998
+    },
+    {
+      "test": "T55_24l_production_and_infer_wiring",
+      "PASS": true,
+      "cloud_24l_dry_run_ok": true,
+      "infer_dry_run_ok": true,
+      "a100_wired": true,
+      "infer_wired": true,
+      "cloud_tail": "_err\": 1.348699584013957e-06,\n  \"min_det\": 0.9999999999999952,\n  \"holonomy_qgl_hs\": 0.0008660242177332597,\n  \"use_spin_tower\": true,\n  \"spin_l_max\": 3,\n  \"use_cp2_su3\": true,\n  \"use_akorn_energy\": true,\n  \"n_reloaded_tensors\": 576.0,\n  \"reload_fwd_err\": 0.0\n}"
+    }
+  ]
+}

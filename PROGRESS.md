@@ -10,7 +10,7 @@ Estado persistente fora da janela de contexto (para retomada limpa por qualquer 
   - **Ablação `+Norms/ShortConv` (`alpha_T` congelado):** `20/24` Margin-Gated (`8/8` Python) e recorde de feixe (**`SO(32) = 0,0583`**, **`O3 = 0,0562`**).
   - **Mutação de `45,81M` `alpha_T`:** menor `KL` (**`0,2270`**), mas degradou estrito para `18/24` (`code 6/8`) e `O3 = 0,0690`, provando causalmente a invariância MHE nas escalas 2-trit.
   - **Margin-Gated FP32 `lm_head` (`tau = 0,25`):** zerou **100% dos flips `BF16`** no WikiText-2 held-out (`167–187 -> 0`).
-- **Suíte de rigor formal v6–v11.7 (`T01–T49`, 49/49 PASS):**
+- **Suíte de rigor formal v6–v11.8 (`T01–T55`, 55/55 PASS):**
   - `v6` (`T01–T12`): D-LinOSS IMEX, Ames `R -> S^1`, POCS 3-bit, Hodge, ESL, EBM, EqProp, C1–C6.
   - `v7` (`T13–T18`): `Spin(3)~=SU(2)->SO(3)` + Schur `O(3)`, XY quântico vs. clássico, Manohar 2026 / Tierno, ponto fixo `int16` + ONN, Voltron 24L real.
   - `v8` (`T19–T23`): `PositiveOutputScale diag(s>0)`, Scale-Invariant CAGrad `K=2`, `Margin-Gated FP32`, OPQSpec.
@@ -18,12 +18,13 @@ Estado persistente fora da janela de contexto (para retomada limpa por qualquer 
   - `v10` (`T29–T33`): Half-Space MHE diferenciável (`-51,6%` deriva), Laplaciano Normalizado `Delta_F = D^{-1/2} L_F D^{-1/2}` (espectro `[0, 2]`), telemetria A100.
   - `v11–v11.4` (`T34–T43`): `UnitaryPhaseLayerSO2` (PAT calibrado + SLM inclinação irracional nos ramos residuais `phase_op`/`phase_ffn`), módulo de produção `trainer/src/phase_holonomy_runtime.py` (`HolonomicSU2GaugeLayer` `SU(2)^{D/4}->SO(4)^{D/4}` + QGL `||log_min U||_HS`, `OrthogonalOAMModeBank` 7D, `GaugeInvariantVectorOAMMonitor`, `PhaseInterferenceIOBridge`), integração nos dois treinadores 24L e em `infer_voltron_ternary.py`, e auditoria adversarial (`T42` corrigindo warm-start `adapt_w2` + 11 módulos, cache `_cached_R` de `ButterflyGivensFrame`, bypass FFN não-ternário, `balanced_readout` complexo, acumulação FP32 em `_PATUnitPhaseSO2Fn` BF16, `lr` por grupo no `FisherNaturalPreconditioner` e CLI de inferência M6 + adaptadores).
   - `v11.7` (`T44–T49`, 6/6 PASS): `trainer/src/formal_rigor_v117.py` + conexão retrocompatível nos 2 treinadores 24L (`--use_true_fisher_1sample`, `--mtl_method {cagrad,nash,pcgrad}`, MHE Monte Carlo, `BOFT` multi-fator, Laplaciano de Feixe 2-hop com graus exatos e obstrução `H^1 != 0`, `so_matrix_log` exato no Hodge, auditoria QGL completa `LHS <= RHS` por plaquetas `SU(2)`, e auditoria real QuIP# em 25 matrizes `M6` revelando redução de **`5,24x`** no pior caso `mu_W` via `RHT`: `30,10 -> 5,74`).
+  - `v11.8` (`T50–T55`, 6/6 PASS): auditoria integral de Frady & Sommer (`PMC6731666`), Acker et al. (`2512.14869v2`) e NequIP (`s41467-022-29939-5`) + 5 fontes alternativas online (`AKOrN`, `e3nn`, Brody & Hughston, `CP^2` Fubini–Study, QGT); promoção de `trainer/src/spin_cp2_energy_runtime.py` (`AKOrNEnergyRotationLayer`, `SpinTowerEquivariantLayer` `l=0..3` `16|2048`, `CP2SU3KahlerLayer` `SU(3)->SO(6)`) nos ramos residuais de `CachedSheafQOFTLfm3Layer`, nos 2 treinadores 24L (`--use_spin_tower`, `--use_cp2_su3`, `--use_akorn_energy`) e em `infer_voltron_ternary.py` (M6 `D=2048` `-16,23%`, 24L `576` tensores `reload=0,0`).
 - **Inferência E2E real validada na RTX 3050 4 GB (`infer_voltron_ternary.py --edge_cache`):** `M6` (`826 MB`, `H_2048` + `H_512` em `w2` via `load_sota_2trit_layers`) + campeão (`2,24 MB`, `144/144` tensores) + `voltron_11_edge_tensors_bf16.pt` (`1,05 GB`, sem `model.safetensors` de `3,98 GB`) + `Margin-Gated FP32 lm_head` rodou em **`1.354,7 MB` VRAM** (`12,15 s` load, `4,71 tok/s`) acertando `math_2_linear` (`x = 18`, 2/2 prompts verificáveis).
-- **Harness mecânico (`trainer/scripts/harness_gate.py`):** 6/6 gates aprovados (`49/49` testes `v6..v11.7`, `UTF-8` estrito, higiene `README.md`, parede de modelo `M6`, `--self-test` 4/4) com trace JSONL.
+- **Harness mecânico (`trainer/scripts/harness_gate.py`):** 6/6 gates aprovados (`55/55` testes `v6..v11.8`, `UTF-8` estrito, higiene `README.md`, parede de modelo `M6`, `--self-test` 4/4) com trace JSONL.
 
 ## Em andamento (`current`)
 
-- Base de código `v11.7` endurecida formalmente nos 6 pilares (`49/49` PASS, +25 fontes primárias canônicas integradas) e pronta para campanha de treino 24L (GPU A100 ou CPU) com `--use_unitary_phase --use_holonomic_su2` ou evolução do teto `21/24 -> >= 22/24` via professor mais forte / RLVR.
+- Base de código `v11.8` endurecida formalmente nos 6 pilares (`55/55` PASS, com `AKOrN`, `SpinTower l=0..3` e `CP^2 SU(3)->SO(6)` conectados aos treinadores 24L) e pronta para campanha de treino 24L (GPU A100 ou CPU) com `--use_unitary_phase --use_holonomic_su2` ou evolução do teto `21/24 -> >= 22/24` via professor mais forte / RLVR.
 
 ## Decisões vivas (`decisions`)
 

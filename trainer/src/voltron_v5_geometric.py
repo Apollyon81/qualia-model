@@ -47,6 +47,11 @@ from src.phase_holonomy_runtime import (
     OrthogonalOAMModeBank,
     PhaseInterferenceIOBridge,
 )
+from src.spin_cp2_energy_runtime import (
+    AKOrNEnergyRotationLayer,
+    CP2SU3KahlerLayer,
+    SpinTowerEquivariantLayer,
+)
 from src.rotations_ternary import apply_block_hadamard, apply_block_orthogonal
 from src.voltron_model import Lfm3Layer, apply_rope, make_causal_attn_mask
 
@@ -441,6 +446,10 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         phase_bits: Optional[int] = None,
         phase_subpixels: int = 16,
         use_holonomic_su2: bool = False,
+        use_spin_tower: bool = False,
+        spin_l_max: int = 3,
+        use_cp2_su3: bool = False,
+        use_akorn_energy: bool = False,
     ):
         super().__init__()
         self.base = base_layer
@@ -457,6 +466,10 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         self.phase_bits = phase_bits
         self.phase_subpixels = int(phase_subpixels)
         self.use_holonomic_su2 = bool(use_holonomic_su2)
+        self.use_spin_tower = bool(use_spin_tower)
+        self.spin_l_max = int(spin_l_max)
+        self.use_cp2_su3 = bool(use_cp2_su3)
+        self.use_akorn_energy = bool(use_akorn_energy)
 
         def _make_frame(dim: int) -> Optional[nn.Module]:
             if adapter_kind == "none":
@@ -492,6 +505,15 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
         # (Zanardi & Rasetti quant-ph/9904011; Impens & Guery-Odelin 2605.28754v1 QGL)
         self.holo_op = HolonomicSU2GaugeLayer(D) if self.use_holonomic_su2 else None
         self.holo_ffn = HolonomicSU2GaugeLayer(D) if self.use_holonomic_su2 else None
+        # v11.8 residual-branch Spin Tower (l=0..3, NequIP 2101.03164 + e3nn 2207.09453v1),
+        # CP^2 = SU(3)/U(2) Kahler isometry (Brody & Hughston quant-ph/9906086; 2411.09521v3),
+        # and AKOrN vector Kuramoto energy rotation on S^{N-1} (Miyato et al. 2410.13821v1)
+        self.spin_op = SpinTowerEquivariantLayer(D, l_max=self.spin_l_max) if self.use_spin_tower else None
+        self.spin_ffn = SpinTowerEquivariantLayer(D, l_max=self.spin_l_max) if self.use_spin_tower else None
+        self.cp2_op = CP2SU3KahlerLayer(D) if self.use_cp2_su3 else None
+        self.cp2_ffn = CP2SU3KahlerLayer(D) if self.use_cp2_su3 else None
+        self.akorn_op = AKOrNEnergyRotationLayer(D, osc_dim=4, group_osc=4, n_steps=1) if self.use_akorn_energy else None
+        self.akorn_ffn = AKOrNEnergyRotationLayer(D, osc_dim=4, group_osc=4, n_steps=1) if self.use_akorn_energy else None
 
     def gauge_frames(self) -> list[nn.Module]:
         out = []
@@ -520,6 +542,15 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
             if h is not None:
                 out.append(h)
         return out
+
+    def spin_tower_layers(self) -> list[SpinTowerEquivariantLayer]:
+        return [m for m in (self.spin_op, self.spin_ffn) if m is not None]
+
+    def cp2_su3_layers(self) -> list[CP2SU3KahlerLayer]:
+        return [m for m in (self.cp2_op, self.cp2_ffn) if m is not None]
+
+    def akorn_layers(self) -> list[AKOrNEnergyRotationLayer]:
+        return [m for m in (self.akorn_op, self.akorn_ffn) if m is not None]
 
     @torch.no_grad()
     def mean_qgl_holonomy_norm(self) -> float:
@@ -691,6 +722,12 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
             op_out = self.phase_op(op_out)
         if self.holo_op is not None:
             op_out = self.holo_op(op_out)
+        if self.spin_op is not None:
+            op_out = self.spin_op(op_out)
+        if self.cp2_op is not None:
+            op_out = self.cp2_op(op_out)
+        if self.akorn_op is not None:
+            op_out = self.akorn_op(op_out)
         if self.out_scale_op is not None:
             op_out = self.out_scale_op(op_out)
         if self.base.use_sandwich_norm:
@@ -702,6 +739,12 @@ class CachedSheafQOFTLfm3Layer(nn.Module):
             ffn_out = self.phase_ffn(ffn_out)
         if self.holo_ffn is not None:
             ffn_out = self.holo_ffn(ffn_out)
+        if self.spin_ffn is not None:
+            ffn_out = self.spin_ffn(ffn_out)
+        if self.cp2_ffn is not None:
+            ffn_out = self.cp2_ffn(ffn_out)
+        if self.akorn_ffn is not None:
+            ffn_out = self.akorn_ffn(ffn_out)
         if self.out_scale_ffn is not None:
             ffn_out = self.out_scale_ffn(ffn_out)
         if self.base.use_sandwich_norm:

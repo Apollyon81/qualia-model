@@ -348,7 +348,14 @@ def evaluate_a100_model(
     all_eval_frames = [
         f
         for ql in qoft_layers
-        for f in (ql.gauge_frames() + ql.phase_layers() + ql.holonomic_layers())
+        for f in (
+            ql.gauge_frames()
+            + ql.phase_layers()
+            + ql.holonomic_layers()
+            + ql.spin_tower_layers()
+            + ql.cp2_su3_layers()
+            + ql.akorn_layers()
+        )
     ]
     max_ortho = float(max(f.ortho_error() for f in all_eval_frames)) if all_eval_frames else 0.0
     min_det = float(min(f.min_det() for f in all_eval_frames)) if all_eval_frames else 1.0
@@ -666,6 +673,10 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                 phase_bits=blob.get("phase_bits", args.phase_bits),
                 phase_subpixels=int(blob.get("phase_subpixels", args.phase_subpixels)),
                 use_holonomic_su2=bool(blob.get("use_holonomic_su2", args.use_holonomic_su2)),
+                use_spin_tower=bool(blob.get("use_spin_tower", args.use_spin_tower)),
+                spin_l_max=int(blob.get("spin_l_max", args.spin_l_max)),
+                use_cp2_su3=bool(blob.get("use_cp2_su3", args.use_cp2_su3)),
+                use_akorn_energy=bool(blob.get("use_akorn_energy", args.use_akorn_energy)),
             ).to(device)
             for name, mod in [
                 ("frame_op", ql.frame_op),
@@ -679,6 +690,12 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                 ("phase_ffn", ql.phase_ffn),
                 ("holo_op", ql.holo_op),
                 ("holo_ffn", ql.holo_ffn),
+                ("spin_op", ql.spin_op),
+                ("spin_ffn", ql.spin_ffn),
+                ("cp2_op", ql.cp2_op),
+                ("cp2_ffn", ql.cp2_ffn),
+                ("akorn_op", ql.akorn_op),
+                ("akorn_ffn", ql.akorn_ffn),
             ]:
                 if mod is None:
                     continue
@@ -781,6 +798,10 @@ async def run_experiment(args: argparse.Namespace) -> dict:
             phase_bits=args.phase_bits,
             phase_subpixels=int(args.phase_subpixels),
             use_holonomic_su2=bool(args.use_holonomic_su2),
+            use_spin_tower=bool(args.use_spin_tower),
+            spin_l_max=int(args.spin_l_max),
+            use_cp2_su3=bool(args.use_cp2_su3),
+            use_akorn_energy=bool(args.use_akorn_energy),
         ).to(device)
         qoft_layers.append(ql)
 
@@ -802,6 +823,12 @@ async def run_experiment(args: argparse.Namespace) -> dict:
                 ("phase_ffn", ql.phase_ffn),
                 ("holo_op", ql.holo_op),
                 ("holo_ffn", ql.holo_ffn),
+                ("spin_op", ql.spin_op),
+                ("spin_ffn", ql.spin_ffn),
+                ("cp2_op", ql.cp2_op),
+                ("cp2_ffn", ql.cp2_ffn),
+                ("akorn_op", ql.akorn_op),
+                ("akorn_ffn", ql.akorn_ffn),
             ]:
                 if mod is None:
                     continue
@@ -842,6 +869,12 @@ async def run_experiment(args: argparse.Namespace) -> dict:
             ("phase_ffn", ql.phase_ffn),
             ("holo_op", ql.holo_op),
             ("holo_ffn", ql.holo_ffn),
+            ("spin_op", ql.spin_op),
+            ("spin_ffn", ql.spin_ffn),
+            ("cp2_op", ql.cp2_op),
+            ("cp2_ffn", ql.cp2_ffn),
+            ("akorn_op", ql.akorn_op),
+            ("akorn_ffn", ql.akorn_ffn),
         ]:
             if f is None:
                 continue
@@ -849,7 +882,10 @@ async def run_experiment(args: argparse.Namespace) -> dict:
             for p in f.parameters():
                 p.data = p.data.float()
                 p.requires_grad_(True)
-                if args.init_adapter and fname not in ("frame_w2", "phase_op", "phase_ffn", "holo_op", "holo_ffn"):
+                if args.init_adapter and fname not in (
+                    "frame_w2", "phase_op", "phase_ffn", "holo_op", "holo_ffn",
+                    "spin_op", "spin_ffn", "cp2_op", "cp2_ffn", "akorn_op", "akorn_ffn",
+                ):
                     geom_loaded_params.append(p)
                 else:
                     geom_new_params.append(p)
@@ -1256,6 +1292,10 @@ async def run_experiment(args: argparse.Namespace) -> dict:
         "phase_bits": args.phase_bits,
         "phase_subpixels": int(args.phase_subpixels),
         "use_holonomic_su2": bool(args.use_holonomic_su2),
+        "use_spin_tower": bool(args.use_spin_tower),
+        "spin_l_max": int(args.spin_l_max),
+        "use_cp2_su3": bool(args.use_cp2_su3),
+        "use_akorn_energy": bool(args.use_akorn_energy),
         "holonomy_qgl_hs": float(sum(ql.mean_qgl_holonomy_norm() for ql in qoft_layers) / max(len(qoft_layers), 1)),
         "train_alpha": bool(args.train_alpha),
         "train_norms_conv": bool(args.train_norms_conv),
@@ -1368,6 +1408,10 @@ def main() -> int:
     ap.add_argument("--phase_bits", type=int, default=None, help="Optional finite-bit SLM quantization for PAT forward (e.g. 4 or 8)")
     ap.add_argument("--phase_subpixels", type=int, default=16, help="Irrational-slope subpixels per phase modulator (Harrison 2022)")
     ap.add_argument("--use_holonomic_su2", action="store_true", help="Enable v11.2 continuous non-Abelian HolonomicSU2GaugeLayer (phase x polarization + QGL)")
+    ap.add_argument("--use_spin_tower", action="store_true", help="Enable v11.8 SO(3) SpinTowerEquivariantLayer l=0..l_max (NequIP 2101.03164 + e3nn)")
+    ap.add_argument("--spin_l_max", type=int, default=3, choices=[0, 1, 2, 3], help="Maximum SO(3) spin order l_max (3 => 1+3+5+7=16 | 2048)")
+    ap.add_argument("--use_cp2_su3", action="store_true", help="Enable v11.8 CP^2=SU(3)/U(2) Kahler isometry layer SU(3)->SO(6) (Brody & Hughston quant-ph/9906086)")
+    ap.add_argument("--use_akorn_energy", action="store_true", help="Enable v11.8 AKOrN vector Kuramoto energy + so(N) rotation on S^{N-1} (Miyato et al. 2410.13821v1)")
     ap.add_argument("--train_alpha", action="store_true")
     ap.add_argument("--train_norms_conv", action="store_true")
     ap.add_argument("--grad_ckpt", action="store_true")
